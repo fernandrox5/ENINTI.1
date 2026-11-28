@@ -56,7 +56,38 @@ router.get('/', async (req, res) => {
   ];
   const gestiones = await ultimasGestiones([...new Set(llamar.map((x) => x.cliente_id))]);
   const para_llamar = llamar.map((x) => ({ ...x, ultima_gestion: gestiones[x.cliente_id] ?? null }));
-  res.json({ nombre: p?.nombre ?? '', ...indicadores.rows[0], pagos_pendientes: pagos, por_cerrar, para_llamar, hoy: hoy.rows, solicitudes: solicitudes.rows });
+
+  // Detalle para "Para hacer hoy", próximas visitas y la tarjeta de ENINTI (totales y nota de los clientes)
+  const VISITA = `m.id, m.tipo, m.fecha_programada, m.hora_inicio, coalesce(i.nombre, i.codigo) AS instalacion, c.nombre AS cliente, t.nombre AS tecnico
+     FROM mantenciones m JOIN instalaciones i ON i.id = m.instalacion_id JOIN clientes c ON c.id = i.cliente_id
+     LEFT JOIN tecnicos t ON t.id = m.tecnico_id`;
+  const [emergencias, atrasadas, sinTecnico, proximas, empresa, notas] = await Promise.all([
+    pool.query(
+      `SELECT s.id, s.created_at, c.nombre AS cliente, coalesce(i.nombre, i.codigo) AS instalacion
+       FROM solicitudes s JOIN clientes c ON c.id = s.cliente_id LEFT JOIN instalaciones i ON i.id = s.instalacion_id
+       WHERE s.estado IN ('nueva', 'en_proceso') AND s.tipo = 'emergencia'
+         AND NOT EXISTS (SELECT 1 FROM mantenciones m WHERE m.solicitud_id = s.id AND m.estado <> 'cancelada')
+       ORDER BY s.created_at LIMIT 5`),
+    pool.query(`SELECT ${VISITA} WHERE m.estado = 'programada' AND m.fecha_programada < fn_hoy() ORDER BY m.fecha_programada LIMIT 5`),
+    pool.query(`SELECT ${VISITA} WHERE m.estado = 'programada' AND m.tecnico_id IS NULL AND m.fecha_programada BETWEEN fn_hoy() AND fn_hoy() + 6
+                ORDER BY m.fecha_programada LIMIT 5`),
+    pool.query(`SELECT ${VISITA} WHERE m.estado = 'programada' AND m.fecha_programada >= fn_hoy()
+                ORDER BY m.fecha_programada, m.hora_inicio NULLS LAST LIMIT 6`),
+    pool.query(
+      `SELECT (SELECT count(*) FROM instalaciones WHERE activa)::int AS instalaciones,
+              (SELECT count(*) FROM clientes WHERE activo)::int AS clientes`),
+    pool.query(
+      `SELECT round(avg(calificacion_cliente)::numeric, 1)::float AS promedio, count(*)::int AS total,
+              count(*) FILTER (WHERE calificacion_cliente = 5)::int AS excelente,
+              count(*) FILTER (WHERE calificacion_cliente = 4)::int AS bueno,
+              count(*) FILTER (WHERE calificacion_cliente <= 3)::int AS regular
+       FROM mantenciones WHERE calificacion_cliente IS NOT NULL`),
+  ]);
+  res.json({
+    nombre: p?.nombre ?? '', ...indicadores.rows[0], pagos_pendientes: pagos, por_cerrar, para_llamar, hoy: hoy.rows, solicitudes: solicitudes.rows,
+    emergencias_lista: emergencias.rows, atrasadas_lista: atrasadas.rows, sin_tecnico_lista: sinTecnico.rows, proximas: proximas.rows,
+    empresa: { ...empresa.rows[0], notas: notas.rows[0] },
+  });
 });
 
 export default router;

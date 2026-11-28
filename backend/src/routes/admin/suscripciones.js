@@ -19,6 +19,7 @@ const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.p
 const VISTAS = {
   todas: 'TRUE',
   vigentes: "v.estado = 'vigente'",
+  por_vencer: "v.estado = 'vigente' AND v.dias_restantes <= 30",
   pendientes: "v.estado = 'vigente' AND v.periodos_adeudados > 0",
   terminadas: "v.estado IN ('vencida', 'cerrada')",
 };
@@ -36,13 +37,19 @@ router.get('/', async (req, res) => {
   const { rows } = await pool.query(
     `SELECT v.suscripcion_id AS id, v.codigo, v.estado, v.tipo_nombre, v.fecha_inicio, v.fecha_termino, v.fecha_cierre, v.motivo_cierre,
             v.dias_restantes, v.pagado_hasta, v.periodos_adeudados, v.pagos_por_validar, v.monto_pactado, v.frecuencia_pago,
-            v.cliente_id, v.cliente_nombre, v.instalacion_id, v.instalacion_codigo, v.instalacion_nombre, v.direccion,
+            v.cliente_id, v.cliente_nombre, v.instalacion_id, v.instalacion_codigo, v.instalacion_nombre, v.direccion, v.periodos_pagados,
+            (SELECT (t.duracion_meses / fn_meses_periodo(v.frecuencia_pago))::int FROM tipos_suscripcion t WHERE t.id = v.tipo_suscripcion_id) AS periodos_totales,
             EXISTS (SELECT 1 FROM suscripciones n WHERE n.suscripcion_anterior_id = v.suscripcion_id) AS tiene_siguiente
      FROM v_suscripciones_estado v
      WHERE ${busqueda} AND ${VISTAS[vista]}
      ORDER BY ${vista === 'todas' ? "(v.estado = 'vigente') DESC, coalesce(v.fecha_cierre, v.fecha_termino) DESC, v.codigo" : vista === 'terminadas' ? 'coalesce(v.fecha_cierre, v.fecha_termino) DESC, v.codigo' : 'v.fecha_termino, v.codigo'}
      LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`, params);
-  res.json({ suscripciones: rows, total: conteo[vista], pagina, por_pagina: POR_PAGINA, conteo });
+  // Resumen de arriba: ingreso mensual de las vigentes y las cerradas este mes
+  const { rows: [resumen] } = await pool.query(
+    `SELECT coalesce(sum(monto_pactado / fn_meses_periodo(frecuencia_pago)) FILTER (WHERE estado = 'vigente'), 0)::int AS ingreso_mensual,
+            count(*) FILTER (WHERE estado = 'cerrada' AND fecha_cierre >= date_trunc('month', fn_hoy()))::int AS cerradas_mes
+     FROM suscripciones`);
+  res.json({ suscripciones: rows, total: conteo[vista], pagina, por_pagina: POR_PAGINA, conteo, resumen });
 });
 
 // Instalaciones para el formulario de nueva suscripción (077 y 078): ?q= · ?instalacion= (la preseleccionada va primero)

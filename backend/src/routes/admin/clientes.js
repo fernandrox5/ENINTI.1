@@ -67,10 +67,13 @@ router.get('/localidades', async (req, res) => {
   res.json(rows);
 });
 
-// Listado: ?q= nombre/RUT/correo · ?localidad= · ?filtro=activos|deuda|inactivos|todos · ?pagina=
+// Listado: ?q= nombre/RUT/correo · ?localidad= · ?filtro=activos|con_plan|sin_plan|recuperar|deuda|inactivos|todos · ?pagina=
+// Por recuperar: cliente activo sin plan vigente que sí tuvo uno antes
+const TUVO_PLAN = 'EXISTS (SELECT 1 FROM suscripciones s JOIN instalaciones i ON i.id = s.instalacion_id WHERE i.cliente_id = c.id)';
+
 router.get('/', async (req, res) => {
   const q = String(req.query.q || '').trim();
-  const filtro = ['activos', 'deuda', 'inactivos', 'todos'].includes(req.query.filtro) ? req.query.filtro : 'activos';
+  const filtro = ['activos', 'con_plan', 'sin_plan', 'recuperar', 'deuda', 'inactivos', 'todos'].includes(req.query.filtro) ? req.query.filtro : 'activos';
   const pagina = Math.max(1, Number(req.query.pagina) || 1);
   const condiciones = ['TRUE'];
   const params = [];
@@ -82,9 +85,13 @@ router.get('/', async (req, res) => {
   if (filtro === 'activos') condiciones.push('c.activo');
   if (filtro === 'inactivos') condiciones.push('NOT c.activo');
   if (filtro === 'deuda') condiciones.push('COALESCE(v.deuda, 0) > 0');
+  if (filtro === 'con_plan') condiciones.push('c.activo AND COALESCE(v.vigentes, 0) > 0');
+  if (filtro === 'sin_plan') condiciones.push(`c.activo AND COALESCE(v.vigentes, 0) = 0 AND NOT ${TUVO_PLAN}`);
+  if (filtro === 'recuperar') condiciones.push(`c.activo AND COALESCE(v.vigentes, 0) = 0 AND ${TUVO_PLAN}`);
 
   const base = `${RESUMEN}
-    SELECT c.id, c.nombre, c.rut, c.activo, l.nombre AS localidad,
+    SELECT c.id, c.nombre, c.rut, c.telefono, c.activo, l.nombre AS localidad,
+           (COALESCE(v.vigentes, 0) = 0 AND ${TUVO_PLAN}) AS por_recuperar,
            CASE WHEN c.perfil_id IS NULL THEN 'sin_acceso' WHEN u.email_confirmed_at IS NULL THEN 'invitado' ELSE 'activo' END AS portal,
            (SELECT count(*)::int FROM instalaciones i WHERE i.cliente_id = c.id) AS instalaciones,
            COALESCE(v.deuda, 0) AS deuda, COALESCE(v.max_adeudados, 0) AS max_adeudados, COALESCE(v.con_deuda, 0) AS con_deuda,
@@ -100,7 +107,10 @@ router.get('/', async (req, res) => {
   const { rows } = await pool.query(`${base} ORDER BY c.nombre LIMIT ${POR_PAGINA} OFFSET ${(pagina - 1) * POR_PAGINA}`, params);
   const { rows: [conteo] } = await pool.query(
     `${RESUMEN} SELECT count(*) FILTER (WHERE c.activo)::int AS activos, count(*) FILTER (WHERE NOT c.activo)::int AS inactivos,
-            count(*) FILTER (WHERE COALESCE(v.deuda, 0) > 0)::int AS deuda, count(*)::int AS todos
+            count(*) FILTER (WHERE COALESCE(v.deuda, 0) > 0)::int AS deuda, count(*)::int AS todos,
+            count(*) FILTER (WHERE c.activo AND COALESCE(v.vigentes, 0) > 0)::int AS con_plan,
+            count(*) FILTER (WHERE c.activo AND COALESCE(v.vigentes, 0) = 0 AND NOT ${TUVO_PLAN})::int AS sin_plan,
+            count(*) FILTER (WHERE c.activo AND COALESCE(v.vigentes, 0) = 0 AND ${TUVO_PLAN})::int AS recuperar
      FROM clientes c LEFT JOIN v ON v.cliente_id = c.id`
   );
   res.json({ clientes: rows, total, pagina, por_pagina: POR_PAGINA, conteo });

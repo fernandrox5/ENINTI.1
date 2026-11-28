@@ -23,7 +23,14 @@ async function instalaciones(clienteId, soloId = null) {
             v.pagos_por_validar, v.pagado_hasta, v.proxima_mantencion,
             (SELECT (t.duracion_meses / fn_meses_periodo(v.frecuencia_pago))::int FROM tipos_suscripcion t WHERE t.id = v.tipo_suscripcion_id) AS periodos_totales,
             (SELECT max(m.fecha_realizada) FROM mantenciones m WHERE m.instalacion_id = i.id AND m.estado = 'realizada') AS ultima_mantencion,
-            (SELECT min(m.fecha_programada) FROM mantenciones m WHERE m.instalacion_id = i.id AND m.estado = 'programada' AND m.fecha_programada >= fn_hoy()) AS proxima,
+            (SELECT min(m.fecha_programada) FROM mantenciones m WHERE m.instalacion_id = i.id AND m.estado = 'programada' AND m.fecha_programada >= fn_hoy()
+               AND m.tipo::text <> 'instalacion') AS proxima,
+            CASE WHEN NOT i.instalada THEN coalesce(
+              (SELECT row_to_json(x) FROM (SELECT m.id, m.fecha_programada, m.hora_inicio, t.nombre AS tecnico FROM mantenciones m
+                 LEFT JOIN tecnicos t ON t.id = m.tecnico_id
+                 WHERE m.instalacion_id = i.id AND m.estado = 'programada' AND m.tipo::text = 'instalacion'
+                 ORDER BY m.fecha_programada LIMIT 1) x),
+              json_build_object('id', null, 'fecha_programada', null, 'hora_inicio', null, 'tecnico', null)) END AS por_instalar,
             (SELECT row_to_json(x) FROM (SELECT u.id, u.codigo, u.estado, u.fecha_termino, t.nombre AS plan FROM suscripciones u JOIN tipos_suscripcion t ON t.id = u.tipo_suscripcion_id
                WHERE u.instalacion_id = i.id ORDER BY u.fecha_inicio DESC, u.id DESC LIMIT 1) x) AS ultima_suscripcion
      FROM instalaciones i
@@ -58,15 +65,23 @@ async function avisos(clienteId, lista) {
         const q = i.pago_pendiente.quedan_dias;
         out.push({ tipo: 'deuda', tono: 'mala', texto: i.pago_pendiente.plazo_vencido
           ? `Venció el plazo para pagar ${nombre}: tu suscripción se cerrará por falta de pago`
-          : `El pago de ${nombre} está pendiente: ${q === 0 ? 'hoy es el último día' : `tienes ${q} ${q === 1 ? 'día' : 'días'}`} para pagar o tu suscripción se cancelará`, accion: 'Pagar o actualizar mi tarjeta', a: '/portal/pagos' });
+          : `El pago de ${nombre} está pendiente: ${q === 0 ? 'hoy es el último día' : `tienes ${q} ${q === 1 ? 'día' : 'días'}`} para pagar o tu suscripción se cancelará`, accion: 'Pagar', a: '/portal/pagos' });
       }
-      if (i.dias_restantes <= 30) out.push({ tipo: 'vence', tono: 'alerta', texto: i.dias_restantes <= 0 ? `Tu suscripción de ${nombre} vence hoy` : `Tu suscripción de ${nombre} vence en ${i.dias_restantes} ${i.dias_restantes === 1 ? 'día' : 'días'}`, accion: 'Ver mi suscripción', a: `/portal/instalaciones/${i.id}?pestana=suscripcion` });
-      if (i.pagos_por_validar > 0) out.push({ tipo: 'revision', tono: 'neutra', texto: `Tienes un pago de ${nombre} en revisión`, accion: 'Ver historial de pagos', a: '/portal/pagos' });
+      if (i.dias_restantes <= 30) out.push({ tipo: 'vence', tono: 'alerta', texto: i.dias_restantes <= 0 ? `Tu suscripción de ${nombre} vence hoy` : `Tu suscripción de ${nombre} vence en ${i.dias_restantes} ${i.dias_restantes === 1 ? 'día' : 'días'}`, accion: 'Ver suscripción', a: `/portal/instalaciones/${i.id}?pestana=suscripcion` });
+      if (i.pagos_por_validar > 0) out.push({ tipo: 'revision', tono: 'neutra', texto: `Tienes un pago de ${nombre} en revisión`, accion: 'Ver pagos', a: '/portal/pagos' });
+    } else if (i.por_instalar?.fecha_programada) {
+      const f = new Date(`${i.por_instalar.fecha_programada}T12:00:00`).toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' });
+      out.push({ tipo: 'instalacion', tono: 'buena', texto: `Instalación de ${nombre} agendada para el ${f}${i.por_instalar.hora_inicio ? ` a las ${i.por_instalar.hora_inicio.slice(0, 5)}` : ''}`,
+        accion: 'Ver detalle', a: `/portal/mantenciones/${i.por_instalar.id}` });
+    } else if (i.por_instalar) {
+      // La visita de instalación se canceló: ENINTI la reagenda
+      out.push({ tipo: 'instalacion', tono: 'alerta', texto: `La instalación de ${nombre} se está reagendando: te avisaremos la nueva fecha`,
+        accion: 'Ver instalación', a: `/portal/instalaciones/${i.id}` });
     } else {
       const u = i.ultima_suscripcion;
       out.push(u
-        ? { tipo: 'vencida', tono: 'alerta', texto: `La suscripción de ${nombre} ${u.estado === 'cerrada' ? 'terminó' : 'venció'} el ${new Date(`${u.fecha_termino}T12:00:00`).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}`, accion: 'Quiero renovar', a: `/portal/planes?instalacion=${i.id}` }
-        : { tipo: 'sin_plan', tono: 'info', texto: `${nombre} no tiene suscripción de mantención`, accion: 'Conoce los planes', a: `/portal/planes?instalacion=${i.id}` });
+        ? { tipo: 'vencida', tono: 'alerta', texto: `La suscripción de ${nombre} ${u.estado === 'cerrada' ? 'terminó' : 'venció'} el ${new Date(`${u.fecha_termino}T12:00:00`).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}`, accion: 'Renovar plan', a: `/portal/planes?instalacion=${i.id}` }
+        : { tipo: 'sin_plan', tono: 'info', texto: `${nombre} no tiene suscripción de mantención`, accion: 'Ver planes', a: `/portal/planes?instalacion=${i.id}` });
     }
     if (i.proxima) {
       const dias = Math.round((Date.parse(i.proxima) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5);
@@ -81,9 +96,9 @@ async function avisos(clienteId, lista) {
        AND (e.fecha_instalacion + make_interval(years => e.vida_util_anios))::date <= fn_hoy() + 365`, [clienteId]);
   const NOMBRE = { panel: 'Los paneles', inversor: 'El inversor', bateria: 'La batería', estructura: 'La estructura', medidor: 'El medidor', otro: 'Un equipo' };
   for (const e of equipos) {
-    out.push({ tipo: 'equipo', tono: 'alerta', texto: `${NOMBRE[e.tipo]} de ${e.instalacion} ${e.fin < new Date().toISOString().slice(0, 10) ? 'cumplió su vida útil' : 'está cerca del fin de su vida útil'}`, accion: 'Ver equipos', a: `/portal/instalaciones/${e.instalacion_id}?pestana=equipos` });
+    out.push({ tipo: 'equipo', tono: 'alerta', texto: `${NOMBRE[e.tipo]} de ${e.instalacion} ${e.fin < new Date().toISOString().slice(0, 10) ? (e.tipo === 'panel' ? 'cumplieron' : 'cumplió') + ' su vida útil' : (e.tipo === 'panel' ? 'están' : 'está') + ' cerca del fin de su vida útil'}`, accion: 'Ver equipos', a: `/portal/instalaciones/${e.instalacion_id}?pestana=equipos` });
   }
-  const orden = { deuda: 0, vence: 1, vencida: 2, revision: 3, mantencion: 4, equipo: 5, sin_plan: 6 };
+  const orden = { deuda: 0, vence: 1, vencida: 2, revision: 3, instalacion: 4, mantencion: 4, equipo: 5, sin_plan: 6 };
   return out.sort((a, b) => orden[a.tipo] - orden[b.tipo]);
 }
 
@@ -153,7 +168,7 @@ router.get('/planes', async (req, res) => {
   res.json({
     planes: planes.rows,
     instalaciones: mias.map((i) => ({ id: i.id, codigo: i.codigo, nombre: i.nombre, plan: i.plan, suscripcion_id: i.suscripcion_id, dias_restantes: i.dias_restantes,
-      ultima_suscripcion: i.ultima_suscripcion })),
+      ultima_suscripcion: i.ultima_suscripcion, por_instalar: i.por_instalar })),
     tarjeta: tarjeta.rows[0] ?? null,
     condiciones: condiciones.rows[0] ?? null,
     correo: Boolean(c.email),
@@ -166,12 +181,13 @@ router.get('/planes', async (req, res) => {
 router.post('/planes/contratar', async (req, res) => {
   const c = await miCliente(req);
   if (req.body.acepto_condiciones !== true) throw new ErrorHttp(400, 'Debes aceptar las condiciones del servicio');
-  if (!c.email) throw new ErrorHttp(400, 'Para pagar en línea necesitamos tu correo. Escríbenos para agregarlo.');
+  if (!c.email) throw new ErrorHttp(400, 'Para pagar en línea necesitamos tu correo. Escribir a ENINTI para agregarlo.');
   const { rows: [plan] } = await pool.query('SELECT id, nombre FROM tipos_suscripcion WHERE id = $1 AND activo', [Number(req.body.tipo_suscripcion_id) || 0]);
   if (!plan) throw new ErrorHttp(400, 'Elige un plan');
   const [i] = await instalaciones(c.id, Number(req.body.instalacion_id) || 0);
   if (!i) throw new ErrorHttp(400, 'Elige la instalación');
   if (i.suscripcion_id) throw new ErrorHttp(409, `${i.nombre || i.codigo} ya tiene el ${i.plan} vigente`);
+  if (i.por_instalar) throw new ErrorHttp(409, `Podrás contratar un plan para ${i.nombre || i.codigo} cuando esté instalada`);
   if (req.body.medio === 'tarjeta') {
     const { rowCount } = await pool.query("SELECT 1 FROM tarjetas WHERE cliente_id = $1 AND estado = 'activa'", [c.id]);
     if (!rowCount) throw new ErrorHttp(400, 'No tienes una tarjeta inscrita: elige pagar con Flow');

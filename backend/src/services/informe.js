@@ -9,6 +9,21 @@ const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f || '') && !Number.isNaN(
 const horaValida = (h) => /^\d{2}:\d{2}$/.test(h || '');
 const hoyChile = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' });
 
+// Visita de tipo instalación: la instalación toma la fecha y el técnico de la visita, y los equipos que
+// tenían la fecha anterior de la instalación (o ninguna) pasan a la nueva (la vida útil se cuenta desde ahí).
+// Se llama al agendar o reprogramar la visita y al enviar su informe (realizada: la instalación queda hecha).
+// En otros tipos de visita no hace nada.
+export async function sincronizarInstalacion(mantencionId, fecha, tecnico, { realizada = false } = {}, db = pool) {
+  await db.query(
+    `WITH m AS (SELECT instalacion_id FROM mantenciones WHERE id = $1 AND tipo::text = 'instalacion'),
+          i AS (SELECT id, fecha_instalacion AS antes FROM instalaciones WHERE id = (SELECT instalacion_id FROM m)),
+          e AS (UPDATE equipos SET fecha_instalacion = $2::date
+                WHERE instalacion_id = (SELECT id FROM i) AND activo
+                  AND (fecha_instalacion IS NULL OR fecha_instalacion = (SELECT antes FROM i)))
+     UPDATE instalaciones SET fecha_instalacion = $2::date, instalador_id = coalesce($3::bigint, instalador_id), instalada = instalada OR $4
+     WHERE id = (SELECT id FROM i)`, [mantencionId, fecha, tecnico ?? null, realizada]);
+}
+
 // tecnicoId fuerza el técnico (el técnico solo informa sus propias visitas)
 export async function guardarInforme(id, b, { tecnicoId = null } = {}) {
   const fecha = vacio(b.fecha_realizada);
@@ -35,6 +50,7 @@ export async function guardarInforme(id, b, { tecnicoId = null } = {}) {
     [id, fecha, hi, hf, tecnico, trabajo, vacio(String(b.hallazgos || '').trim()), vacio(String(b.recomendaciones || '').trim()),
      inversion, inversion ? detalle : null, Number(costo)]);
   if (!rowCount) throw new ErrorHttp(409, tecnicoId ? 'Esta visita no está asignada a ti o fue cancelada' : 'Una mantención cancelada no lleva informe');
+  await sincronizarInstalacion(id, fecha, tecnico, { realizada: true });
   await notificar('informe_listo', { mantencion_id: Number(id) });
   // La solicitud que originó la visita queda atendida al enviar el informe
   await pool.query(

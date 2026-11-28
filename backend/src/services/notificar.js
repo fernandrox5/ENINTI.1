@@ -26,7 +26,9 @@ const hora = (h) => (h ? ` a las ${String(h).slice(0, 5)}` : '');
 // Días antes del término en que se avisa que la suscripción vence
 export const DIAS_AVISO = [3, 2, 1];
 const cuanto = (n) => (n === 0 ? 'hoy' : n === 1 ? 'mañana' : `en ${n} días`);
-const TIPO_VISITA = { preventiva: 'Mantención preventiva', correctiva: 'Reparación', emergencia: 'Visita de emergencia' };
+const TIPO_VISITA = { preventiva: 'Mantención preventiva', correctiva: 'Reparación', emergencia: 'Visita de emergencia', instalacion: 'Instalación' };
+// Las visitas de instalación se nombran como instalación, no como mantención
+const esInstalacion = (d) => d.tipo === 'instalacion';
 
 // ---------- Plantillas: cada evento dice a quién le llega y qué dice ----------
 // Cada función recibe los datos (d) y la URL base (u) y devuelve { asunto, titulo, parrafos, boton }
@@ -119,7 +121,8 @@ export const PLANTILLAS = {
   mantencion_agendada: {
     cuando: 'ENINTI agenda una visita o asigna el técnico',
     cliente: (d, u) => ({
-      asunto: 'Tu mantención está agendada', titulo: 'Tu mantención está agendada',
+      asunto: esInstalacion(d) ? 'Tu instalación está agendada' : 'Tu mantención está agendada',
+      titulo: esInstalacion(d) ? 'Tu instalación está agendada' : 'Tu mantención está agendada',
       parrafos: [`${TIPO_VISITA[d.tipo] ?? 'Visita'} de ${d.instalacion}: ${fechaLarga(d.fecha_programada)}${hora(d.hora_inicio)}.`,
         d.tecnico ? `Te visitará ${d.tecnico}.` : 'Te avisaremos quién te visitará.'],
       boton: { texto: 'Ver detalle', url: `${u}/portal/mantenciones/${d.mantencion_id}` },
@@ -134,7 +137,8 @@ export const PLANTILLAS = {
   mantencion_proxima: {
     cuando: 'El día anterior a la visita',
     cliente: (d, u) => ({
-      asunto: 'Mañana es tu mantención', titulo: 'Mañana es tu mantención',
+      asunto: esInstalacion(d) ? 'Mañana es tu instalación' : 'Mañana es tu mantención',
+      titulo: esInstalacion(d) ? 'Mañana es tu instalación' : 'Mañana es tu mantención',
       parrafos: [`Mañana${hora(d.hora_inicio)} vamos a ${d.instalacion}${d.tecnico ? ` (te visita ${d.tecnico})` : ''}.`, 'Si no vas a estar, avísanos por WhatsApp para cambiar la fecha.'],
       boton: { texto: 'Ver detalle', url: `${u}/portal/mantenciones/${d.mantencion_id}` },
     }),
@@ -147,7 +151,8 @@ export const PLANTILLAS = {
   informe_listo: {
     cuando: 'El técnico envía el informe de la visita',
     cliente: (d, u) => ({
-      asunto: 'Tu informe de mantención está listo', titulo: 'Tu informe está listo',
+      asunto: esInstalacion(d) ? 'Tu instalación está lista' : 'Tu informe de mantención está listo',
+      titulo: esInstalacion(d) ? 'Tu instalación está lista' : 'Tu informe está listo',
       parrafos: [`${d.tecnico ?? 'El técnico'} terminó la visita a ${d.instalacion} el ${fecha(d.fecha_realizada)}.`, 'Revisa lo que se hizo, las fotos y cuéntanos cómo te fue.'],
       boton: { texto: 'Ver el informe', url: `${u}/portal/mantenciones/${d.mantencion_id}` },
     }),

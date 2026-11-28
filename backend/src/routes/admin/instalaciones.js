@@ -6,6 +6,7 @@ import { supabase } from '../../config/supabase.js';
 import { ErrorHttp, correoLibre, correoReal, rutLibre, rutValido, telefonoValido } from '../../utils/validar.js';
 import { estadoAcceso, invitarCliente, primerNombre, urlApp } from '../../services/invitaciones.js';
 import { enviarCorreo } from '../../services/correo.js';
+import { notificar } from '../../services/notificar.js';
 
 const router = Router();
 const POR_PAGINA = 20;
@@ -146,6 +147,26 @@ router.get('/:id', async (req, res) => {
   res.json({ ...inst, equipos: equipos.rows, documentos: documentos.rows, suscripciones: suscripciones.rows, mantenciones: mantenciones.rows });
 });
 
+// Instalación por instalar (su visita se canceló): ENINTI confirma que ya está hecha, con su fecha.
+// Si tiene una visita de instalación agendada, se cierra con el informe de esa visita.
+router.post('/:id/instalada', async (req, res) => {
+  const fecha = String(req.body?.fecha || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new ErrorHttp(400, 'Indica la fecha en que se instaló');
+  const { rows: [{ hoy }] } = await pool.query('SELECT fn_hoy()::text AS hoy');
+  if (fecha > hoy) throw new ErrorHttp(400, 'La fecha de instalación no puede ser futura');
+  const { rows: [i] } = await pool.query('SELECT id, instalada, fecha_instalacion FROM instalaciones WHERE id = $1', [req.params.id]);
+  if (!i) throw new ErrorHttp(404, 'Instalación no encontrada');
+  if (i.instalada) throw new ErrorHttp(409, 'Esta instalación ya está hecha');
+  const { rowCount } = await pool.query(
+    "SELECT 1 FROM mantenciones WHERE instalacion_id = $1 AND tipo::text = 'instalacion' AND estado = 'programada'", [i.id]);
+  if (rowCount) throw new ErrorHttp(409, 'Tiene una visita de instalación agendada: envía su informe o cancélala');
+  await pool.query(
+    `UPDATE equipos SET fecha_instalacion = $2::date WHERE instalacion_id = $1 AND activo
+       AND (fecha_instalacion IS NULL OR fecha_instalacion = $3::date)`, [i.id, fecha, i.fecha_instalacion]);
+  await pool.query('UPDATE instalaciones SET instalada = true, fecha_instalacion = $2 WHERE id = $1', [i.id, fecha]);
+  res.json({ ok: true });
+});
+
 router.put('/:id', async (req, res) => {
   const d = datosInstalacion(req.body);
   const cols = Object.keys(d);
@@ -261,10 +282,25 @@ router.delete('/:id/documentos/:doc', async (req, res) => {
 });
 
 // ---------- Asistente de alta (066 a 071): cliente + instalación + equipos + suscripción ----------
+// Fecha de hoy o futura (y la instaló ENINTI): se agenda la visita de instalación en el calendario,
+// con el técnico instalador si se indicó. Fecha pasada: solo se registra, si se confirma que ya está hecha.
 router.post('/alta', async (req, res) => {
   const { cliente, instalacion, equipos = [], invitar } = req.body;
   const datosInst = datosInstalacion(instalacion || {});
   const listaEquipos = (Array.isArray(equipos) ? equipos : []).map(datosEquipo);
+  const fecha = datosInst.fecha_instalacion;
+  if (fecha && !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) throw new ErrorHttp(400, 'La fecha de instalación no es válida');
+  const { rows: [{ hoy }] } = await pool.query('SELECT fn_hoy()::text AS hoy');
+  if (fecha && fecha < hoy && req.body.ya_realizada !== true) {
+    throw new ErrorHttp(400, 'La fecha de instalación ya pasó: confirma que la instalación ya está hecha o cambia la fecha');
+  }
+  const agendar = Boolean(fecha && fecha >= hoy && datosInst.instalada_por_eninti);
+  const horaVisita = vacio(req.body.hora_visita);
+  if (agendar && horaVisita && !/^\d{2}:\d{2}$/.test(horaVisita)) throw new ErrorHttp(400, 'La hora de la visita no es válida');
+  if (datosInst.instalador_id) {
+    const { rowCount } = await pool.query('SELECT 1 FROM tecnicos WHERE id = $1 AND activo', [datosInst.instalador_id]);
+    if (!rowCount) throw new ErrorHttp(400, 'El técnico instalador no existe o está inactivo');
+  }
 
   const db = await pool.connect();
   let clienteId;
@@ -295,16 +331,29 @@ router.post('/alta', async (req, res) => {
         throw err;
       }
     }
-    creada = await insertar(db, 'instalaciones', datosInst, { cliente_id: clienteId });
+    creada = await insertar(db, 'instalaciones', { ...datosInst, instalada: !agendar }, { cliente_id: clienteId });
     for (const e of listaEquipos) {
       await insertar(db, 'equipos', { ...e, fecha_instalacion: e.fecha_instalacion ?? creada.fecha_instalacion }, { instalacion_id: creada.id });
     }
+    let visita = null;
+    if (agendar) {
+      const { rows: [m] } = await db.query(
+        `INSERT INTO mantenciones (instalacion_id, tipo, estado, fecha_programada, hora_inicio, tecnico_id, notas)
+         VALUES ($1, 'instalacion', 'programada', $2, $3, $4, 'Instalación del sistema') RETURNING id, fecha_programada, hora_inicio`,
+        [creada.id, fecha, horaVisita, datosInst.instalador_id]);
+      visita = m;
+    }
     await db.query('COMMIT');
+    // Avisos de la visita agendada (al cliente y al técnico); nunca detienen el alta
+    if (visita) await notificar('mantencion_agendada', { mantencion_id: visita.id }, req);
     // La invitación va después de guardar: si el correo falla, la instalación igual queda creada
     let invitacion = null;
-    // Si el cliente ya usa el portal, se le avisa de su nueva instalación
+    // Si el cliente ya usa el portal, se le avisa de su nueva instalación (si quedó agendada, ya le llegó ese aviso)
     const { rows: [cli] } = await pool.query('SELECT nombre, email FROM clientes WHERE id = $1', [clienteId]);
-    if (cli?.email && (await estadoAcceso(cli.email)).estado === 'activo') {
+    const activo = Boolean(cli?.email) && (await estadoAcceso(cli.email)).estado === 'activo';
+    if (activo && visita) {
+      invitacion = { enviada: true, correo: cli.email, aviso: true };
+    } else if (activo) {
       await enviarCorreo({
         para: cli.email,
         asunto: `Agregamos ${creada.nombre || 'tu nueva instalación'} a Syntia`,
@@ -318,7 +367,7 @@ router.post('/alta', async (req, res) => {
         .catch((err) => ({ enviada: false, error: err.message }));
     }
     const { rows: [mant] } = await pool.query("SELECT count(*)::int AS n FROM mantenciones WHERE instalacion_id = $1 AND estado = 'programada'", [creada.id]);
-    res.status(201).json({ cliente_id: clienteId, instalacion_id: creada.id, codigo: creada.codigo, mantenciones: mant.n, invitacion });
+    res.status(201).json({ cliente_id: clienteId, instalacion_id: creada.id, codigo: creada.codigo, mantenciones: mant.n, invitacion, visita });
   } catch (err) {
     await db.query('ROLLBACK').catch(() => {});
     throw err;
