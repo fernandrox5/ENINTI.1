@@ -55,7 +55,7 @@ export default function RevisaCorreo({ tipo }: { tipo: 'acceso' | 'recuperar' })
         {estado && <Aviso tipo={estado.tipo}>{estado.texto}</Aviso>}
         {url && <a className="boton primario" href={url} target="_blank" rel="noreferrer">Abrir el enlace del correo</a>}
         <button type="button" className="boton suave" onClick={reenviar} disabled={enviando}>{enviando ? 'Enviando…' : 'Reenviar correo'}</button>
-        <Link to="/login" className="enlace centrado">Volver a Ingresar</Link>
+        <Link to="/login" className="enlace centrado">Volver al ingreso</Link>
       </div>
     </main>
   );

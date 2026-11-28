@@ -86,7 +86,7 @@ function Planes() {
   return (
     <>
       <div className="encabezado"><span className="suave">Los cambios valen para los planes nuevos; los clientes actuales mantienen su precio.</span>
-        <button type="button" className="boton primario chico" onClick={() => setEditar('nuevo')}><Plus size={18} /> Nuevo plan</button></div>
+        <button type="button" className="boton primario chico" onClick={() => setEditar('nuevo')}><Plus size={18} /> Agregar plan</button></div>
       <Aviso tipo="ok">{aviso}</Aviso>
       <div className="tabla"><table>
         <thead><tr><th>Plan</th><th>Cobro</th><th className="num">Monto</th><th>Duración</th><th>Mantenciones</th><th>Clientes</th><th>Estado</th><th /></tr></thead>
@@ -160,7 +160,7 @@ function Tecnicos() {
   return (
     <>
       <div className="encabezado"><span className="suave">Aparecen en el calendario para asignarles visitas.</span>
-        <button type="button" className="boton primario chico" onClick={() => setEditar('nuevo')}><Plus size={18} /> Nuevo técnico</button></div>
+        <button type="button" className="boton primario chico" onClick={() => setEditar('nuevo')}><Plus size={18} /> Agregar técnico</button></div>
       <Aviso tipo="ok">{aviso}</Aviso>
       {datos.length === 0 ? <Vacio>Aún no hay técnicos.</Vacio> : (
         <div className="tabla"><table>
@@ -226,7 +226,7 @@ function Condiciones() {
   return (
     <>
       <div className="encabezado"><span className="suave">Los clientes aceptan la versión vigente al contratar.</span>
-        <button type="button" className="boton primario chico" onClick={() => setNueva(true)}><Plus size={18} /> Nueva versión</button></div>
+        <button type="button" className="boton primario chico" onClick={() => setNueva(true)}><Plus size={18} /> Agregar versión</button></div>
       <Aviso tipo="ok">{aviso}</Aviso>
       <div className="tabla"><table>
         <thead><tr><th>Versión</th><th>Vigencia</th><th>Aceptada por</th><th>Documento</th></tr></thead>

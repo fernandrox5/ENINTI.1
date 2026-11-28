@@ -63,7 +63,7 @@ export function SolicitudesPortal() {
         </ul>
       )}
       <div className="acciones-rapidas">
-        <button type="button" className="boton primario" onClick={() => setParams({ nueva: 'mantencion' })}><Wrench size={18} /> Nueva solicitud</button>
+        <button type="button" className="boton primario" onClick={() => setParams({ nueva: 'mantencion' })}><Wrench size={18} /> Pedir mantención</button>
         <button type="button" className="boton peligro" onClick={() => setParams({ nueva: 'emergencia' })}><Zap size={18} /> Reportar emergencia</button>
       </div>
     </div>
@@ -106,15 +106,15 @@ function Nueva({ datos, tipoInicial, instalacion, volver, listo }: {
         {Object.entries(TIPO_SOLICITUD).filter(([v]) => v !== 'consulta').map(([v, t]) => <button key={v} type="button" className={f.tipo === v ? 'activo' : ''} onClick={() => setF({ ...f, tipo: v })}>{t}</button>)}
       </div>
       {f.tipo === 'emergencia' && (
-        <p className="nota-peligro"><Zap size={16} /> ¿Es muy urgente? {wa ? <>Escríbenos también por <a href={wa} target="_blank" rel="noreferrer">WhatsApp</a>.</> : 'Llámanos también.'}</p>
+        <p className="nota-peligro"><Zap size={16} /> ¿Es muy urgente? {wa ? <>Avisa también por <a href={wa} target="_blank" rel="noreferrer">WhatsApp</a>.</> : 'Llama también a ENINTI.'}</p>
       )}
       {f.tipo === 'mantencion' && elegida && (!elegida.con_plan
         ? <p className="nota-info"><span>Sin suscripción: la visita se cobra aparte.</span></p>
         : (elegida.incluidas ?? 0) > elegida.usadas
           ? <p className="nota-info"><span>Te quedan <strong>{(elegida.incluidas ?? 0) - elegida.usadas} de {elegida.incluidas}</strong> mantenciones incluidas en tu suscripción.</span></p>
           : <p className="nota-info"><span>Ya usaste las {elegida.incluidas} mantenciones incluidas en tu suscripción: esta visita se cobra aparte.</span></p>)}
-      {wa && <p className="suave">¿Solo quieres hacer una consulta? Escríbenos por <a href={wa} target="_blank" rel="noreferrer">WhatsApp</a>.</p>}
-      <AreaTexto etiqueta="¿Qué está pasando?"
+      {wa && <p className="suave">Para consultas: <a href={wa} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>.</p>}
+      <AreaTexto etiqueta="Descripción del problema"
         placeholder={f.tipo === 'emergencia' ? 'El inversor muestra una luz roja y no tenemos energía desde la mañana.' : f.tipo === 'mantencion' ? 'Los paneles están con mucho polvo, ¿pueden venir a limpiarlos?' : 'Quiero saber si conviene agregar una batería.'}
         value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} />
       <Aviso>{error}</Aviso>

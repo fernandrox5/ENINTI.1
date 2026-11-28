@@ -1,17 +1,27 @@
 // T-20 · Mockup 046: plantilla del panel de administración (menú lateral, buscador y barra superior)
 import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home, Users, LayoutGrid, RefreshCw, CreditCard, CalendarDays, Inbox, BarChart3, Settings,
-  Search, Menu, LogOut, X, ChevronDown,
+  Search, Menu, LogOut, X, CircleHelp,
 } from 'lucide-react';
 import { api } from '../api';
 import { useSesion } from '../sesion';
 import { useDatos } from '../useDatos';
 import { iniciales } from '../formato';
 import Notificaciones from './Notificaciones';
+import { Logo } from '../componentes';
 
 interface Contadores { pagos_por_validar: number; solicitudes_nuevas: number; emergencias: number }
+
+// Título de la cabecera según la página (como en las maquetas)
+const TITULOS: [RegExp, string][] = [
+  [/^\/admin\/?$/, 'Inicio'], [/^\/admin\/clientes/, 'Clientes'], [/^\/admin\/instalaciones\/nueva/, 'Agregar cliente'],
+  [/^\/admin\/instalaciones/, 'Instalaciones'], [/^\/admin\/suscripciones/, 'Suscripciones'], [/^\/admin\/pagos\/registrar/, 'Registrar pago'],
+  [/^\/admin\/pagos/, 'Pagos'], [/^\/admin\/mantenciones/, 'Mantenciones'], [/^\/admin\/solicitudes/, 'Solicitudes'],
+  [/^\/admin\/reportes/, 'Reportes'], [/^\/admin\/configuracion/, 'Configuración'],
+];
+export const tituloDe = (ruta: string) => TITULOS.find(([r]) => r.test(ruta))?.[1] ?? 'Syntia';
 
 const MENU = [
   { a: '/admin', texto: 'Inicio', icono: Home, fin: true },
@@ -38,8 +48,7 @@ export default function PanelAdmin() {
     <div className={`panel ${menuAbierto ? 'menu-abierto' : ''}`}>
       <aside className="panel-menu">
         <div className="panel-marca">
-          <img src="/syntia-icono.png" alt="" className="marca-sol grande" />
-          <span><strong>Syntia</strong><small>Administración</small></span>
+          <Link to="/admin" className="panel-logo" aria-label="Syntia, ir al inicio"><Logo variante="linea" tamano={28} /></Link>
           <button type="button" className="icono-boton solo-celular" onClick={() => setMenuAbierto(false)} aria-label="Cerrar menú"><X size={22} /></button>
         </div>
         <nav>
@@ -54,12 +63,17 @@ export default function PanelAdmin() {
             );
           })}
         </nav>
+        <nav className="panel-menu-pie" aria-label="Cuenta">
+          <Link to="/ayuda"><span className="menu-icono"><CircleHelp size={19} strokeWidth={1.9} /></span><span>Ayuda</span></Link>
+          <button type="button" onClick={salir}><span className="menu-icono"><LogOut size={19} strokeWidth={1.9} /></span><span>Cerrar sesión</span></button>
+        </nav>
       </aside>
       <div className="panel-fondo" onClick={() => setMenuAbierto(false)} />
 
       <div className="panel-contenido">
         <header className="panel-barra">
           <button type="button" className="icono-boton solo-celular" onClick={() => setMenuAbierto(true)} aria-label="Abrir menú"><Menu size={24} /></button>
+          <h1 className="panel-titulo">{tituloDe(ubicacion.pathname)}</h1>
           <Buscador />
           <Notificaciones />
           <MenuUsuario nombre={usuario?.nombre} salir={salir} />
@@ -103,8 +117,8 @@ function Buscador() {
 
   return (
     <div className="buscador-global" ref={caja}>
-      <Search size={19} className="lupa" />
-      <input type="search" placeholder={window.innerWidth < 700 ? 'Buscar' : 'Buscar cliente, RUT o instalación'} value={q}
+      <Search size={17} className="lupa" />
+      <input type="search" placeholder="Buscar…" value={q}
         onChange={(e) => { setQ(e.target.value); setAbierto(true); }} onFocus={() => setAbierto(true)} aria-label="Buscar" />
       {abierto && r && (
         <div className="buscador-resultados">
@@ -146,9 +160,7 @@ function MenuUsuario({ nombre, salir }: { nombre?: string; salir: () => void }) 
   return (
     <div className="menu-usuario" ref={caja}>
       <button type="button" className="panel-usuario" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-haspopup="menu">
-        <span className="avatar">{iniciales(nombre)}</span>
-        <span className="solo-escritorio"><strong>{nombre}</strong><small>Administración</small></span>
-        <ChevronDown size={18} className={`flecha ${abierto ? 'arriba' : ''}`} />
+        <span className="avatar" aria-label={`Cuenta de ${nombre ?? 'administración'}`}>{iniciales(nombre)}</span>
       </button>
       {abierto && (
         <div className="menu-usuario-panel" role="menu">

@@ -2,10 +2,10 @@
 // historial y tarjetas inscritas. Todo lo que cobra Flow aparece aquí sin entrar a Flow.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CreditCard, Download, Plus, RefreshCw, Search, Zap } from 'lucide-react';
+import { Check, CreditCard, Download, Plus, RefreshCw, Search } from 'lucide-react';
 import { api, descargar } from '../../../api';
 import { useDatos } from '../../../useDatos';
-import { Ayuda, AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Titulo, Vacio, type Tono } from '../../../componentes';
+import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Vacio, type Tono } from '../../../componentes';
 import { MEDIOS, fechaCorta, hoyISO, mes, pesos } from '../../../formato';
 import { ESTADO_PAGO } from '../../../estados';
 
@@ -64,31 +64,28 @@ export default function Pagos() {
 
   return (
     <>
-      <div className="encabezado">
-        <Titulo icono={CreditCard} fuerte="Pagos" />
-        <div className="acciones">
-          <Link to="/admin/pagos/registrar" className="boton primario chico"><Plus size={18} /> Registrar pago</Link>
-        </div>
-      </div>
       <Aviso>{errorResumen}</Aviso>
-      <Aviso tipo="ok">{aviso}</Aviso>
-
       {r && (
-        <div className="kpis">
-          <div className="kpi destacada"><span className="kpi-titulo">Cobrado este mes<Ayuda texto="Pagos recibidos en el mes elegido. «En línea» son los pagados con Flow o tarjeta." /></span><strong className="kpi-valor">{pesos(r.cobrado)}</strong>
-            <span className="kpi-enlace">{r.pagos} pagos · {r.en_linea} en línea</span></div>
-          <button type="button" className={`kpi ${r.fallidos ? 'mala' : ''}`} onClick={() => cambiar('cobros')}>
-            <span className="kpi-titulo">{r.fallidos ? <i className="punto" /> : null}Cobros fallidos<Ayuda texto="Cobros con tarjeta o Flow rechazados en los últimos 30 días que siguen sin pagarse. Abajo: pagos abiertos en Flow esperando que el cliente pague." /></span><strong className="kpi-valor">{r.fallidos}</strong>
-            <span className="kpi-enlace">{r.pendientes} esperando pago ›</span></button>
-          {r.por_validar > 0 && <button type="button" className="kpi alerta" onClick={() => cambiar('validar')}>
-            <span className="kpi-titulo"><i className="punto" />Por validar<Ayuda texto="Comprobantes de transferencia que subieron los clientes y falta revisar." /></span><strong className="kpi-valor">{r.por_validar}</strong>
-            <span className="kpi-enlace">Comprobantes ›</span></button>}
-          <button type="button" className="kpi" onClick={() => cambiar('tarjetas')}>
-            <span className="kpi-titulo">Tarjetas inscritas<Ayuda texto="Clientes con una tarjeta activa para el cobro automático. Abajo: clientes con algún pago pendiente." /></span><strong className="kpi-valor">{r.tarjetas}</strong>
-            <span className="kpi-enlace">{r.morosos} con pago pendiente ›</span></button>
-        </div>
+        <section className="kpis" aria-label="Resumen">
+          <div className="kpi"><span className="kpi-titulo">Cobrado este mes</span><strong className="kpi-valor">{pesos(r.cobrado)}</strong>
+            <span className="suave">{r.pagos} {r.pagos === 1 ? 'pago' : 'pagos'}</span></div>
+          <button type="button" className="kpi" onClick={() => cambiar('cobros')}><span className="kpi-titulo">Pagos con tarjeta</span><strong className="kpi-valor">{r.en_linea}</strong>
+            <span className="kpi-enlace">{r.pendientes} esperando pago</span></button>
+          <button type="button" className={`kpi ${r.fallidos ? 'mala' : ''}`} onClick={() => cambiar('cobros')}><span className="kpi-titulo">Cobros rechazados</span><strong className="kpi-valor">{r.fallidos}</strong>
+            <span className="kpi-enlace">Ver cobros</span></button>
+          <button type="button" className={`kpi ${r.por_validar ? 'alerta' : ''}`} onClick={() => cambiar('validar')}><span className="kpi-titulo">Por revisar</span><strong className="kpi-valor">{r.por_validar}</strong>
+            <span className="kpi-enlace">Comprobantes</span></button>
+        </section>
       )}
-      {r && !r.automaticos && <p className="nota-info"><Zap size={16} /><span>El cobro automático con tarjeta todavía no está activado: hoy los clientes pagan con enlace o se anota el pago a mano.</span></p>}
+      {aviso && <p className="aviso-linea ok" role="status"><Check size={18} aria-hidden="true" /> <span>{aviso}</span></p>}
+      <div className="barra-acciones">
+        <p className="suave" style={{ margin: 0, fontSize: 13, maxWidth: 560 }}>
+          {r && !r.automaticos
+            ? 'El cobro automático con tarjeta aún no está activado: los clientes pagan con enlace o se registra el pago a mano.'
+            : 'Los pagos con tarjeta se cobran solos cada mes. Aquí solo se registran los pagos en efectivo o transferencia.'}
+        </p>
+        <Link to="/admin/pagos/registrar" className="boton primario chico"><Plus size={18} /> Registrar pago</Link>
+      </div>
 
       <Pestanas<Vista> valor={vista} cambiar={cambiar} opciones={[
         ['mes', 'Pagos del mes'], ['cobros', 'Cobros en línea', r?.pendientes],
@@ -121,8 +118,8 @@ function PagosDelMes({ mesSel, setMesSel, resumen, version, listo }: { mesSel: s
             {meses().map((m) => <option key={m} value={m}>{mesCorto(`${m}-01`)}</option>)}
           </select>
         </label>
-        {resumen && <span className="total-mes">Total cobrado <strong>{pesos(resumen.cobrado)}</strong> · {resumen.pagos} pagos · <span className="suave">{resumen.con_boleta} con boleta</span></span>}
-        <button type="button" className="boton secundario chico empujar" disabled={descargando} onClick={excel}><Download size={18} /> Exportar a Excel</button>
+        {resumen && <span className="total-mes">Total cobrado <strong>{pesos(resumen.cobrado)}</strong> · {resumen.pagos} {resumen.pagos === 1 ? 'pago' : 'pagos'} · <span className="suave">{resumen.con_boleta} con boleta</span></span>}
+        <button type="button" className="boton secundario chico empujar" disabled={descargando} onClick={excel}><Download size={18} /> Descargar Excel</button>
       </div>
       {resumen && resumen.medios.length > 0 && (
         <div className="chips">{resumen.medios.map((m) => <span key={m.medio} className="etiqueta neutra">{MEDIOS[m.medio] ?? m.medio} · {m.pagos} · {pesos(m.monto)}</span>)}</div>
@@ -317,7 +314,7 @@ function Historial({ version, listo }: { version: number; listo: (m: string) => 
       <Aviso>{error}</Aviso>
       {cargando && !datos ? <Cargando /> : datos && (datos.pagos.length === 0 ? <Vacio>No hay pagos que coincidan.</Vacio> : (
         <>
-          <p className="suave">{datos.total} pagos · {pesos(datos.monto)} pagados</p>
+          <p className="suave">{datos.total} {datos.total === 1 ? 'pago' : 'pagos'} · {pesos(datos.monto)} pagados</p>
           <TablaPagos pagos={datos.pagos} listo={listo} />
         </>
       ))}
@@ -325,8 +322,8 @@ function Historial({ version, listo }: { version: number; listo: (m: string) => 
         <div className="paginacion">
           <span className="suave">Página {pagina} de {paginas}</span>
           <div className="acciones">
-            <button type="button" className="boton secundario mini" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
-            <button type="button" className="boton secundario mini" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button>
+            <button type="button" className="boton secundario mini" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Ver anteriores</button>
+            <button type="button" className="boton secundario mini" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Ver siguientes</button>
           </div>
         </div>
       )}

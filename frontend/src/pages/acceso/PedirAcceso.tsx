@@ -32,7 +32,7 @@ export default function PedirAcceso() {
       <Volver a="/login" />
       <form className="acceso-form" onSubmit={enviar} noValidate>
         <span className="icono-cuadro"><KeyRound size={24} /></span>
-        <h1 className="acceso-titulo">Pide tu acceso</h1>
+        <h1 className="acceso-titulo">Pedir acceso</h1>
         <p className="acceso-texto">
           Si eres cliente de ENINTI, escribe el correo que diste al contratar tu instalación y te enviaremos un enlace para activar tu cuenta.
         </p>

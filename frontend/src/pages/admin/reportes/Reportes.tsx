@@ -23,8 +23,8 @@ interface Datos {
   motivos: { motivo: string; n: number }[];
 }
 
-// Colores de los gráficos (validados para daltonismo y contraste): azul, ocre, verde agua
-const S1 = '#3f64a3', S2 = '#c9822a', S3 = '#1f9677', FANTASMA = '#e4e2dc', REJILLA = '#eeece6', TINTA = '#6e6e73';
+// Colores de las maquetas: amarillo (principal), café (secundario), verde agua; beige para lo esperado
+const S1 = '#E0A800', S2 = '#7A5200', S3 = '#1f9677', FANTASMA = '#E4DCC4', REJILLA = '#EEF1F3', TINTA = '#66727C';
 const MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const etiquetaMes = (m: string) => MES_CORTO[Number(m.slice(5, 7)) - 1];
 const mesLargo = (m: string) => `${etiquetaMes(m)} ${m.slice(0, 4)}`;

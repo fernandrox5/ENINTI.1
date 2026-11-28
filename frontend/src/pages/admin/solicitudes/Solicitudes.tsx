@@ -205,10 +205,10 @@ function Anotar({ cerrar, listo }: { cerrar: () => void; listo: (id: number) => 
         <div className="completo segmentos">
           {Object.entries(TIPO_SOLICITUD).filter(([v]) => v !== 'consulta').map(([v, t]) => <button key={v} type="button" className={f.tipo === v ? 'activo' : ''} onClick={() => setF({ ...f, tipo: v })}>{t}</button>)}
         </div>
-        <Selector etiqueta="¿Por dónde llegó?" value={f.canal} onChange={(e) => setF({ ...f, canal: e.target.value })}>
+        <Selector etiqueta="Canal" value={f.canal} onChange={(e) => setF({ ...f, canal: e.target.value })}>
           {Object.entries(CANALES).filter(([v]) => v !== 'plataforma').map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </Selector>
-        <div className="completo"><AreaTexto etiqueta="¿Qué pasa?" placeholder="El inversor muestra una luz roja y no tienen energía desde la mañana." value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} /></div>
+        <div className="completo"><AreaTexto etiqueta="Descripción del problema" placeholder="El inversor muestra una luz roja y no tienen energía desde la mañana." value={f.descripcion} onChange={(e) => setF({ ...f, descripcion: e.target.value })} /></div>
         <div className="completo"><Aviso>{error}</Aviso></div>
         <div className="completo botones">
           <button type="button" className="boton suave chico" onClick={cerrar}>Cancelar</button>

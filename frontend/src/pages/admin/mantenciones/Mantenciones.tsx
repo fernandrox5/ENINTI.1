@@ -61,7 +61,7 @@ function Evento({ m, completo }: { m: FilaMantencion; completo?: boolean }) {
 export default function Mantenciones() {
   const navegar = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [vista, setVista] = useState<Vista>(() => (window.innerWidth < 700 ? 'lista' : 'mes'));
+  const [vista, setVista] = useState<Vista>('lista');
   const [ancla, setAncla] = useState(hoyISO());
   const [tecnico, setTecnico] = useState('');
   const [tipo, setTipo] = useState('');
@@ -89,13 +89,13 @@ export default function Mantenciones() {
     <>
       <div className="encabezado">
         <Titulo icono={CalendarDays} fuerte="Mantenciones." suave={titulo} />
-        <button type="button" className="boton primario chico" onClick={() => setParams({ nueva: '1' })}><Plus size={18} /> Nueva mantención</button>
+        <button type="button" className="boton primario chico" onClick={() => setParams({ nueva: '1' })}><Plus size={18} /> Agendar visita</button>
       </div>
       <div className="filtros">
         <button type="button" className="icono-boton chico" aria-label="Anterior" onClick={() => mover(-1)}><ChevronLeft size={18} /></button>
-        <button type="button" className="boton secundario mini" onClick={() => setAncla(hoyISO())}>Hoy</button>
+        <button type="button" className="boton secundario mini" onClick={() => setAncla(hoyISO())}>Ir a hoy</button>
         <button type="button" className="icono-boton chico" aria-label="Siguiente" onClick={() => mover(1)}><ChevronRight size={18} /></button>
-        <span className="leyenda"><i className="preventiva" />Preventiva <i className="correctiva" />Reparación <i className="emergencia" />Emergencia <i className="realizada" />Realizada</span>
+        <span className="leyenda"><i className="preventiva" />Preventiva <i className="correctiva" />Reparación <i className="emergencia" />Emergencia <i className="instalacion" />Instalación <i className="realizada" />Realizada</span>
         <select value={tecnico} onChange={(e) => setTecnico(e.target.value)} aria-label="Técnico">
           <option value="">Todos los técnicos</option><option value="sin">Sin técnico</option>
           {op?.tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
@@ -130,7 +130,9 @@ export default function Mantenciones() {
                 <td><span className={`punto-tipo ${claseEvento({ ...m, estado: 'programada' })}`} />{TIPOS_MANTENCION[m.tipo]}</td>
                 <td>{m.tecnico ?? <span className="texto-malo">Sin técnico</span>}</td>
                 <td>{m.suscripcion ? `${m.plan}${m.numero_en_plan ? ` (${m.numero_en_plan}ª)` : ''}` : 'Sin suscripción'}</td>
-                <td><Etiqueta tono={ESTADO_MANTENCION[m.estado][0]}>{m.estado === 'programada' && fechaDe(m) < hoyISO() ? 'Atrasada' : ESTADO_MANTENCION[m.estado][1]}</Etiqueta></td>
+                <td>{m.estado === 'programada' && fechaDe(m) < hoyISO()
+                  ? <Etiqueta tono="alerta">Falta el informe</Etiqueta>
+                  : <Etiqueta tono={ESTADO_MANTENCION[m.estado][0]}>{ESTADO_MANTENCION[m.estado][1]}</Etiqueta>}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -190,7 +192,7 @@ export function NuevaMantencion({ op, instalacion, fecha, solicitud, tipoInicial
     } catch (err) { setError((err as Error).message); setGuardando(false); }
   };
   return (
-    <Modal titulo="Nueva mantención" cerrar={cerrar} ancho={680}>
+    <Modal titulo="Agendar visita" cerrar={cerrar} ancho={680}>
       <form className="formulario dos" onSubmit={enviar} noValidate>
         <div className="completo">
           <Selector etiqueta="Instalación" value={f.instalacion_id} onChange={(e) => setF({ ...f, instalacion_id: e.target.value })}>
@@ -199,7 +201,7 @@ export function NuevaMantencion({ op, instalacion, fecha, solicitud, tipoInicial
           </Selector>
         </div>
         <div className="completo segmentos">
-          {Object.entries(TIPOS_MANTENCION).map(([v, t]) => <button key={v} type="button" className={f.tipo === v ? 'activo' : ''} onClick={() => setF({ ...f, tipo: v })}>{t}</button>)}
+          {Object.entries(TIPOS_MANTENCION).filter(([v]) => v !== 'instalacion' || tipoInicial === 'instalacion').map(([v, t]) => <button key={v} type="button" className={f.tipo === v ? 'activo' : ''} onClick={() => setF({ ...f, tipo: v })}>{t}</button>)}
         </div>
         <Campo etiqueta="Fecha" type="date" value={f.fecha_programada} onChange={(e) => setF({ ...f, fecha_programada: e.target.value })} />
         <Campo etiqueta="Hora (opcional)" type="time" value={f.hora_inicio} onChange={(e) => setF({ ...f, hora_inicio: e.target.value })} />

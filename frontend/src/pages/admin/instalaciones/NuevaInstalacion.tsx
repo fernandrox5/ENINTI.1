@@ -2,18 +2,21 @@
 // Al confirmar puede enviar la invitación al portal (acceso por invitación).
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, Check, Plus, Search, Trash2 } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
 import { Aviso, Campo, Selector, Volver } from '../../../componentes';
-import { TIPOS_EQUIPO, formatearRut, hoyISO } from '../../../formato';
+import { TIPOS_EQUIPO, fechaCorta, formatearRut, hoyISO } from '../../../formato';
 import { CamposEquipo, EQUIPO_VACIO, SISTEMAS_LARGO, describirEquipo, equipoParaApi, type DatosEquipo, type Opciones } from './comun';
 import { CamposInstalacion, type DatosInstalacion } from './InstalacionFicha';
 import { Pasos } from './ReemplazarEquipo';
 
 interface ClienteBuscado { id: number; nombre: string; rut: string | null; localidad: string | null; portal: string }
 interface ClienteFicha { id: number; nombre: string; rut: string | null; email: string | null; direccion: string | null; localidad_id: number | null; acceso_activado: string | null }
-interface Resultado { cliente_id: number; instalacion_id: number; codigo: string; mantenciones: number; invitacion: { enviada: boolean; correo?: string; error?: string; aviso?: boolean } | null }
+interface Resultado {
+  cliente_id: number; instalacion_id: number; codigo: string; mantenciones: number; invitacion: { enviada: boolean; correo?: string; error?: string; aviso?: boolean } | null;
+  visita: { id: number; fecha_programada: string; hora_inicio: string | null } | null;
+}
 
 const CLIENTE_VACIO = { nombre: '', rut: '', email: '', telefono: '', direccion: '', localidad_id: '', es_empresa: false, origen: '' };
 const INSTALACION_VACIA: DatosInstalacion = {
@@ -35,6 +38,8 @@ export default function NuevaInstalacion() {
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [horaVisita, setHoraVisita] = useState('');
+  const [yaHecha, setYaHecha] = useState(false);
 
   // Cliente preseleccionado desde su ficha (?cliente=id)
   useEffect(() => {
@@ -51,6 +56,12 @@ export default function NuevaInstalacion() {
   const yaActivo = modoCliente === 'existente' && Boolean(existente?.acceso_activado);
   const nombreCliente = modoCliente === 'nuevo' ? cliente.nombre : existente?.nombre ?? '';
   const c = (k: keyof DatosInstalacion) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setInst({ ...inst, [k]: e.target.value });
+  // Fecha pasada: se confirma que ya está hecha (solo registro). Hoy o futura: se agenda la visita de instalación
+  const fechaPasada = Boolean(inst.fecha_instalacion) && inst.fecha_instalacion < hoyISO();
+  const agendar = Boolean(inst.fecha_instalacion) && !fechaPasada && inst.instalada_por_eninti;
+  const instalador = op?.tecnicos.find((t) => String(t.id) === String(inst.instalador_id));
+  // Al cambiar la fecha o confirmar, el aviso anterior ya no aplica
+  useEffect(() => setError(''), [inst.fecha_instalacion, yaHecha]);
 
   const continuar = () => {
     setError('');
@@ -60,6 +71,7 @@ export default function NuevaInstalacion() {
       if (modoCliente === 'nuevo' && !inst.direccion) setInst({ ...inst, direccion: cliente.direccion, localidad_id: inst.localidad_id || cliente.localidad_id });
     }
     if (paso === 1 && !inst.direccion.trim()) return setError('La dirección de la instalación es obligatoria');
+    if (paso === 1 && fechaPasada && !yaHecha) return setError('Confirma que la instalación ya está hecha o cambia la fecha');
     if (paso === 2 && borrador) return setError('Agrega o descarta el equipo que estás escribiendo');
     setPaso(paso + 1);
   };
@@ -73,6 +85,8 @@ export default function NuevaInstalacion() {
         body: {
           cliente: modoCliente === 'existente' ? { id: existente!.id } : { ...cliente, localidad_id: cliente.localidad_id || null },
           instalacion: inst,
+          ya_realizada: fechaPasada && yaHecha,
+          hora_visita: agendar ? horaVisita : '',
           equipos: equipos.map(equipoParaApi),
           invitar: invitar && Boolean(correo) && !yaActivo,
         },
@@ -88,16 +102,19 @@ export default function NuevaInstalacion() {
   if (resultado) {
     return (
       <>
-        <h1 className="titulo-pagina">Nueva instalación</h1>
         <div className="tarjeta asistente centrado">
           <span className="icono-circulo chico"><Check size={30} /></span>
           <h2>Instalación creada · {resultado.codigo}</h2>
           <p className="suave">
             {nombreCliente} ya tiene su instalación.{resultado.invitacion?.enviada ? (resultado.invitacion.aviso ? ` Le avisamos por correo a ${resultado.invitacion.correo}.` : ` Le enviamos la invitación a ${resultado.invitacion.correo}.`) : ''}
           </p>
+          {resultado.visita && (
+            <p className="nota-info"><CalendarDays size={18} /><span>Visita de instalación agendada para el <strong>{fechaCorta(resultado.visita.fecha_programada)}{resultado.visita.hora_inicio ? ` a las ${resultado.visita.hora_inicio.slice(0, 5)}` : ''}</strong>{instalador ? ` con ${instalador.nombre}` : ''}.</span></p>
+          )}
           {resultado.invitacion && !resultado.invitacion.enviada && <Aviso>La instalación quedó creada, pero no se pudo enviar la invitación: {resultado.invitacion.error}. Puedes reenviarla desde la ficha del cliente.</Aviso>}
           <div className="acciones centro">
             <Link to={`/admin/clientes/${resultado.cliente_id}`} className="boton secundario chico">Ver cliente</Link>
+            {resultado.visita && <Link to={`/admin/mantenciones/${resultado.visita.id}`} className="boton secundario chico">Ver la visita</Link>}
             <Link to={`/admin/instalaciones/${resultado.instalacion_id}`} className="boton primario chico">Ver instalación</Link>
           </div>
         </div>
@@ -108,8 +125,7 @@ export default function NuevaInstalacion() {
   return (
     <>
       <Volver a="/admin/instalaciones" texto="Instalaciones" />
-      <h1 className="titulo-pagina">Nueva instalación</h1>
-      <Pasos pasos={['Cliente', 'Instalación', 'Equipos', 'Confirmar']} actual={paso} />
+      <Pasos pasos={['Cliente', 'Instalación', 'Equipos', 'Revisar']} actual={paso} />
 
       {paso === 0 && (
         <div className="tarjeta asistente">
@@ -144,6 +160,18 @@ export default function NuevaInstalacion() {
           <div className="formulario dos">
             <CamposInstalacion f={inst} c={c} setF={setInst} op={op} codigo="INS-…" />
           </div>
+          {fechaPasada && (
+            <div className="aviso aviso-info fecha-aviso">
+              <p>Esta fecha ya pasó. ¿La instalación ya está hecha y solo quieres registrarla?</p>
+              <label className="check"><input type="checkbox" checked={yaHecha} onChange={(e) => setYaHecha(e.target.checked)} /> <span>Sí, ya está hecha</span></label>
+            </div>
+          )}
+          {agendar && (
+            <div className="aviso aviso-info fecha-aviso">
+              <p><CalendarDays size={18} /> Se agendará la visita de instalación para el <strong>{fechaCorta(inst.fecha_instalacion)}</strong>{instalador ? ` con ${instalador.nombre}` : '. Puedes asignar el técnico ahora o después en el calendario'}.</p>
+              <Campo etiqueta="Hora (opcional)" type="time" value={horaVisita} onChange={(e) => setHoraVisita(e.target.value)} />
+            </div>
+          )}
         </div>
       )}
 
@@ -183,6 +211,9 @@ export default function NuevaInstalacion() {
             <div><dt>Equipos</dt><dd>{equipos.length ? `${equipos.length} tipos · ${equipos.reduce((s, e) => s + Number(e.cantidad || 1), 0)} unidades` : 'Sin equipos'}</dd></div>
             <div><dt>Instalación</dt><dd>{inst.nombre || inst.direccion}</dd></div>
             <div><dt>Sistema</dt><dd>{[inst.tipo_sistema && SISTEMAS_LARGO[inst.tipo_sistema], inst.potencia_kwp && `${inst.potencia_kwp} kWp`].filter(Boolean).join(' · ') || '—'}</dd></div>
+            <div><dt>Fecha</dt><dd>{agendar
+              ? `Se agenda el ${fechaCorta(inst.fecha_instalacion)}${horaVisita ? ` a las ${horaVisita}` : ''} · ${instalador ? instalador.nombre : 'sin técnico'}`
+              : inst.fecha_instalacion ? `Ya hecha el ${fechaCorta(inst.fecha_instalacion)} (solo registro)` : 'Sin fecha'}</dd></div>
           </dl>
           
           {yaActivo ? (

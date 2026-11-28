@@ -73,7 +73,7 @@ export function FichaInstalacion() {
           {i.suscripcion_id ? (
             <button type="button" className="aviso-portal alerta" onClick={() => setParams({ pestana: 'suscripcion' })}>
               <span className="aviso-icono"><Tag size={20} /></span>
-              <span><strong>{i.plan}{i.dias_restantes !== null && i.dias_restantes <= 30 ? ` · vence en ${i.dias_restantes} días` : ''}</strong><small>Ver mi suscripción ›</small></span>
+              <span><strong>{i.plan}{i.dias_restantes !== null && i.dias_restantes <= 30 ? ` · vence en ${i.dias_restantes} días` : ''}</strong><small>Ver plan ›</small></span>
             </button>
           ) : <SinPlan i={i} />}
         </>
@@ -160,11 +160,29 @@ export function FichaInstalacion() {
 }
 
 function SinPlan({ i }: { i: InstalacionPortal }) {
+  if (i.por_instalar && !i.por_instalar.fecha_programada) {
+    return (
+      <section className="tarjeta destacada">
+        <h2>Instalación por reagendar</h2>
+        <p>ENINTI te avisará la nueva fecha. Cuando esté instalada podrás contratar tu plan de mantención.</p>
+      </section>
+    );
+  }
+  if (i.por_instalar?.fecha_programada) {
+    const v = i.por_instalar as { id: number; fecha_programada: string; hora_inicio: string | null; tecnico: string | null };
+    return (
+      <section className="tarjeta destacada">
+        <h2>Instalación agendada · {fechaCorta(v.fecha_programada)}{v.hora_inicio ? ` · ${v.hora_inicio.slice(0, 5)}` : ''}</h2>
+        <p>{v.tecnico ? `Te visitará ${v.tecnico}. ` : ''}Cuando esté instalada podrás contratar tu plan de mantención.</p>
+        <Link to={`/portal/mantenciones/${v.id}`} className="boton secundario">Ver detalle</Link>
+      </section>
+    );
+  }
   return (
     <section className="tarjeta destacada">
       <h2>{i.ultima_suscripcion ? `El plan de ${i.nombre || i.codigo} ${i.ultima_suscripcion.estado === 'cerrada' ? 'terminó' : 'venció'}` : `${i.nombre || i.codigo} no tiene plan de mantención`}</h2>
       <p>Con una suscripción tienes mantenciones incluidas: las pides cuando las necesites y tus paneles rinden todo el año.</p>
-      <Link to={`/portal/planes?instalacion=${i.id}`} className="boton secundario">{i.ultima_suscripcion ? 'Quiero renovar' : 'Conoce los planes'}</Link>
+      <Link to={`/portal/planes?instalacion=${i.id}`} className="boton secundario">{i.ultima_suscripcion ? 'Renovar plan' : 'Ver planes'}</Link>
     </section>
   );
 }

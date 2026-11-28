@@ -1,12 +1,36 @@
 // Componentes de interfaz comunes (estilo de los mockups de Syntia)
 import { Component, useEffect, useId, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronLeft, CircleHelp, X, Loader2, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, ChevronLeft, CircleHelp, Clock, Loader2, MinusCircle, X, type LucideIcon } from 'lucide-react';
+
+// Logo de Syntia: dos flechas amarillas y el nombre (sin círculo de fondo)
+// variante "amarilla": flechas rellenas (ingreso) · "linea": flechas oscuras de trazo con "Syntia." (menús)
+export function Logo({ tamano = 30, texto = true, variante = 'amarilla' }: { tamano?: number; texto?: boolean; variante?: 'amarilla' | 'linea' }) {
+  if (variante === 'linea') {
+    return (
+      <span className="logo">
+        <svg width={tamano} height={tamano} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 5l7 7-7 7M12 5l7 7-7 7" />
+        </svg>
+        {texto && <span className="logo-texto">Syntia.</span>}
+      </span>
+    );
+  }
+  return (
+    <span className="logo">
+      <svg width={tamano} height={tamano} viewBox="0 0 26 24" aria-hidden="true">
+        <path d="M1 4h6.5l8 8-8 8H1l8-8z" fill="#F2B200" />
+        <path d="M9.5 4H16l8 8-8 8H9.5l8-8z" fill="#FFCE3D" />
+      </svg>
+      {texto && <span className="logo-texto">Syntia</span>}
+    </span>
+  );
+}
 
 export function Marca({ sub }: { sub?: string }) {
   return (
     <Link to="/" className="marca" aria-label="Syntia, ir al inicio">
-      <img src="/syntia-logo.png" alt="Syntia" className="marca-logo" />
+      <Logo variante="linea" tamano={30} />
       {sub && <small className="marca-sub">{sub}</small>}
     </Link>
   );
@@ -111,8 +135,12 @@ export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'ok' | 'i
 }
 
 export type Tono = 'buena' | 'mala' | 'alerta' | 'neutra' | 'info';
-export function Etiqueta({ tono = 'neutra', punto, children }: { tono?: Tono; punto?: boolean; children: ReactNode }) {
-  return <span className={`etiqueta ${tono}`}>{punto && <i className="punto" />}{children}</span>;
+// Estado: ícono de color + texto (✓ bien, ◷ atención, ⓘ problema, 📅 agendado, – neutro).
+// `punto` se conserva por compatibilidad: el ícono ya cumple esa función.
+const ICONO_TONO: Record<Tono, LucideIcon> = { buena: Check, alerta: Clock, mala: AlertCircle, info: CalendarDays, neutra: MinusCircle };
+export function Etiqueta({ tono = 'neutra', children }: { tono?: Tono; punto?: boolean; children: ReactNode }) {
+  const Icono = ICONO_TONO[tono] ?? MinusCircle;
+  return <span className={`etiqueta ${tono}`}><Icono size={16} strokeWidth={2.2} aria-hidden="true" />{children}</span>;
 }
 
 export function Cargando({ texto = 'Cargando…' }: { texto?: string }) {

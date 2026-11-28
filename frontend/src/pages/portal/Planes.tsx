@@ -7,10 +7,10 @@ import { Check, CreditCard, ExternalLink, Tag } from 'lucide-react';
 import { api } from '../../api';
 import { useDatos } from '../../useDatos';
 import { Aviso, Cargando, Etiqueta, Modal, Selector, Titulo, Volver } from '../../componentes';
-import { FRECUENCIAS, pesos } from '../../formato';
+import { FRECUENCIAS, fechaCorta, pesos } from '../../formato';
 
 interface Plan { id: number; nombre: string; descripcion: string | null; frecuencia_pago: string; monto_clp: number; duracion_meses: number; mantenciones_por_anio: number; incluye_reposicion_equipos: boolean; tiempo_respuesta_horas: number | null }
-interface Mia { id: number; codigo: string; nombre: string | null; plan: string | null; suscripcion_id: number | null; dias_restantes: number | null; ultima_suscripcion: { plan: string; estado: string } | null }
+interface Mia { id: number; codigo: string; nombre: string | null; plan: string | null; suscripcion_id: number | null; dias_restantes: number | null; ultima_suscripcion: { plan: string; estado: string } | null; por_instalar: { fecha_programada: string | null } | null }
 interface Datos { planes: Plan[]; instalaciones: Mia[]; tarjeta: { tipo: string | null; ultimos4: string | null } | null; condiciones: { version: string } | null; correo: boolean }
 
 export default function Planes() {
@@ -19,14 +19,18 @@ export default function Planes() {
   const [elegido, setElegido] = useState<Plan | null>(null);
   if (cargando && !datos) return <Cargando />;
   if (!datos) return <Aviso>{error}</Aviso>;
-  const libres = datos.instalaciones.filter((i) => !i.suscripcion_id);
+  // Una instalación agendada (aún no hecha) no puede contratar plan todavía
+  const libres = datos.instalaciones.filter((i) => !i.suscripcion_id && !i.por_instalar);
   const pedida = datos.instalaciones.find((i) => String(i.id) === params.get('instalacion'));
 
   return (
     <div className="pagina-portal">
       <Volver />
       <Titulo icono={Tag} fuerte="Planes" />
-      {pedida && !pedida.suscripcion_id && (
+      {pedida?.por_instalar && (
+        <p className="nota-info"><span><strong>{pedida.nombre || pedida.codigo}</strong> {pedida.por_instalar.fecha_programada ? `se instala el ${fechaCorta(pedida.por_instalar.fecha_programada)}` : 'aún no está instalada'}: podrás contratar su plan cuando esté instalada.</span></p>
+      )}
+      {pedida && !pedida.suscripcion_id && !pedida.por_instalar && (
         <p className="nota-info"><span>Eligiendo plan para <strong>{pedida.nombre || pedida.codigo}</strong>{pedida.ultima_suscripcion ? ` (antes tenía el ${pedida.ultima_suscripcion.plan})` : ''}.</span></p>
       )}
       <div className="grilla-3">
@@ -47,6 +51,8 @@ export default function Planes() {
                 ? <button type="button" className="boton primario" onClick={() => setElegido(p)}>{libres.length === 1 ? `Contratar para ${libres[0].nombre || libres[0].codigo}` : 'Contratar'}</button>
                 : <p className="suave">{datos.instalaciones.length === 0
                   ? 'Podrás contratar cuando ENINTI registre tu instalación.'
+                  : datos.instalaciones.some((i) => i.por_instalar)
+                  ? 'Podrás contratar cuando tu instalación esté hecha.'
                   : 'Todas tus instalaciones tienen una suscripción vigente.'}</p>}
             </section>
           );
@@ -59,7 +65,7 @@ export default function Planes() {
 
 function Contratar({ plan, datos, inicial, cerrar }: { plan: Plan; datos: Datos; inicial?: number; cerrar: () => void }) {
   const navegar = useNavigate();
-  const libres = datos.instalaciones.filter((i) => !i.suscripcion_id);
+  const libres = datos.instalaciones.filter((i) => !i.suscripcion_id && !i.por_instalar);
   const [instalacion, setInstalacion] = useState(String(inicial ?? ''));
   const [acepto, setAcepto] = useState(false);
   const [medio, setMedio] = useState(datos.tarjeta ? 'tarjeta' : 'flow');
@@ -111,7 +117,7 @@ function Contratar({ plan, datos, inicial, cerrar }: { plan: Plan; datos: Datos;
           <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
           <span>Acepto las <Link to="/terminos" target="_blank">condiciones del servicio</Link>{datos.condiciones ? ` (versión ${datos.condiciones.version})` : ''}. Puedo cancelar cuando quiera desde el portal.</span>
         </label>
-        {!datos.correo && <Aviso>Para pagar en línea necesitamos tu correo. Escríbenos para agregarlo.</Aviso>}
+        {!datos.correo && <Aviso>Para pagar en línea falta tu correo: pídele a ENINTI que lo agregue.</Aviso>}
         <Aviso>{error}</Aviso>
         <div className="botones">
           <button type="button" className="boton suave chico" onClick={cerrar}>Cancelar</button>

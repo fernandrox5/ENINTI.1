@@ -3,13 +3,13 @@
 // fotos de la cámara. Lo que guarda lo ve ENINTI en el calendario y el cliente en su portal.
 import { useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom';
-import { CalendarCheck, CalendarDays, Camera, Check, ChevronRight, LogOut, MapPin, MessageCircle, Phone, RotateCw, TriangleAlert } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Camera, Check, CircleCheck, ChevronRight, LogOut, MapPin, MessageCircle, Phone, RotateCw, TriangleAlert } from 'lucide-react';
 import { api } from '../../api';
 import { useSesion } from '../../sesion';
 import { useDatos } from '../../useDatos';
 import { useWhatsapp } from '../../contacto';
-import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Protegido, Saludo, Volver } from '../../componentes';
-import { SISTEMAS, TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, hoyISO, pesos } from '../../formato';
+import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Logo, Protegido, Saludo, Volver } from '../../componentes';
+import { SISTEMAS, TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, hoyISO, iniciales, pesos } from '../../formato';
 
 interface Visita {
   id: number; tipo: string; estado: string; fecha_programada: string | null; fecha_realizada: string | null; hora_inicio: string | null; hora_fin: string | null;
@@ -45,21 +45,29 @@ export function PanelTecnico() {
   const { pathname } = useLocation();
   return (
     <div className="panel-tecnico con-menu">
-      <aside className="portal-menu solo-escritorio">
-        <div className="portal-marca"><img src="/syntia-icono.png" alt="" className="marca-sol grande" /> <span><strong>Syntia</strong><small className="suave" style={{ display: 'block', fontSize: 13 }}>Técnico</small></span></div>
+      <aside className="panel-menu solo-escritorio">
+        <div className="panel-marca">
+          <Link to="/tecnico" className="panel-logo" aria-label="Syntia, mis visitas"><Logo variante="linea" tamano={28} /></Link>
+        </div>
         <nav>
           <NavLink to="/tecnico" end className={({ isActive }) => (isActive ? 'activo' : '')}>
             <span className="menu-icono"><CalendarDays size={19} strokeWidth={1.9} /></span><span>Mis visitas</span>
           </NavLink>
-          <button type="button" className="portal-salir" onClick={salir}><LogOut size={20} /> Cerrar sesión</button>
+        </nav>
+        <nav className="panel-menu-pie" aria-label="Cuenta">
+          <button type="button" onClick={salir}><span className="menu-icono"><LogOut size={19} strokeWidth={1.9} /></span><span>Cerrar sesión</span></button>
         </nav>
       </aside>
       <header className="tecnico-cabecera">
-        <Link to="/tecnico" className="portal-marca"><img src="/syntia-icono.png" alt="" className="marca-sol" /> <strong>Syntia</strong> <small className="suave">Técnico</small></Link>
-        <span className="suave">{(usuario?.nombre ?? '').split(' ')[0]}</span>
-        <button type="button" className="icono-boton chico" aria-label="Cerrar sesión" onClick={salir}><LogOut size={18} /></button>
+        <Link to="/tecnico" className="portal-marca" aria-label="Syntia, mis visitas"><Logo variante="linea" tamano={24} /></Link>
+        <span className="tecnico-avatar" aria-label={`Cuenta de ${usuario?.nombre ?? 'técnico'}`}>{iniciales(usuario?.nombre)}</span>
       </header>
       <main className="tecnico-pagina"><Protegido key={pathname}><Outlet /></Protegido></main>
+      <nav className="tecnico-barra solo-celular" aria-label="Menú">
+        <NavLink to="/tecnico" end className={({ isActive }) => (isActive ? 'activo' : '')}><CalendarDays size={22} strokeWidth={1.8} />Mis visitas</NavLink>
+        <a href="#realizadas"><CircleCheck size={22} strokeWidth={1.8} />Realizadas</a>
+        <button type="button" onClick={salir}><LogOut size={22} strokeWidth={1.8} />Cerrar sesión</button>
+      </nav>
     </div>
   );
 }
@@ -76,7 +84,8 @@ function TarjetaVisita({ v }: { v: Visita }) {
           <small>{TIPOS_MANTENCION[v.tipo]} · {v.cliente} · {[v.direccion, v.localidad].filter(Boolean).join(', ')}</small>
           {v.estado === 'realizada' ? <Etiqueta tono="buena"><Check size={12} /> Informe enviado</Etiqueta>
             : atrasada ? <Etiqueta tono="mala">Atrasada · {fechaCorta(v.fecha_programada)}</Etiqueta>
-              : v.tipo === 'emergencia' ? <Etiqueta tono="mala">Emergencia</Etiqueta> : null}
+              : v.tipo === 'emergencia' ? <Etiqueta tono="mala">Emergencia</Etiqueta>
+                : v.tipo === 'instalacion' ? <Etiqueta tono="info">Instalación nueva</Etiqueta> : null}
         </span>
         <ChevronRight size={20} className="suave" />
       </Link>
@@ -105,25 +114,25 @@ export function Visitas() {
   const resumen: [string, number, string][] = [['Hoy', deHoy.length, ''], ['Atrasadas', atrasadas.length, atrasadas.length ? 'mala' : ''], ['Próximas', proximas.length, '']];
   return (
     <>
-      <Saludo titulo={saludo} texto={`${deHoy.length ? `Hoy tienes ${deHoy.length} ${deHoy.length === 1 ? 'visita' : 'visitas'}.` : 'Hoy no tienes visitas.'}${atrasadas.length ? ` ${atrasadas.length} ${atrasadas.length === 1 ? 'visita pasada está' : 'visitas pasadas están'} sin informe.` : ''}`} />
+      <div className="tecnico-saludo"><h1>{saludo}</h1><p className="suave">{deHoy.length ? `Hoy hay ${deHoy.length} ${deHoy.length === 1 ? 'visita' : 'visitas'}.` : 'Hoy no hay visitas.'}</p></div>
       <Aviso tipo="ok">{aviso}</Aviso>
       <div className="tecnico-resumen">
         {resumen.map(([t, n, tono]) => <div key={t} className={`tecnico-cifra ${tono}`}><strong>{n}</strong><span>{t}</span></div>)}
       </div>
-      {grupo('Atrasadas · falta el informe', atrasadas)}
+      {grupo('Atrasadas', atrasadas)}
       {grupo(`Hoy · ${DIA(hoy)}`, deHoy)}
       {grupo('Próximas', proximas)}
       {programadas.length === 0 && (
         <div className="vacio tecnico-estado">
           <CalendarCheck size={32} className="suave" />
-          <p><strong>No tienes visitas pendientes</strong><br /><span className="suave">Cuando ENINTI te asigne una visita, aparecerá aquí.</span></p>
+          <p><strong>Sin visitas pendientes</strong><br /><span className="suave">Cuando ENINTI asigne una visita, aparecerá aquí.</span></p>
           <div className="acciones-rapidas">
             <button type="button" className="boton secundario chico" onClick={recargar} disabled={cargando}><RotateCw size={16} /> Actualizar</button>
             {whatsapp && <a href={whatsapp} target="_blank" rel="noreferrer" className="boton secundario chico"><MessageCircle size={16} /> Escribir a ENINTI</a>}
           </div>
         </div>
       )}
-      {grupo('Realizadas (últimos 60 días)', realizadas)}
+      <span id="realizadas" />{grupo('Realizadas (últimos 60 días)', realizadas)}
     </>
   );
 }
@@ -156,7 +165,7 @@ export function VisitaTecnico() {
       <p className="suave">{(v.fecha_realizada ?? v.fecha_programada) ? DIA((v.fecha_realizada ?? v.fecha_programada)!) : 'Sin fecha'}{v.hora_inicio ? ` · ${hora(v.hora_inicio)}${v.hora_fin ? ` a ${hora(v.hora_fin)}` : ''}` : ''}</p>
 
       <div className="acciones-rapidas">
-        <a href={mapa(v)} target="_blank" rel="noreferrer" className="boton secundario chico"><MapPin size={18} /> Cómo llegar</a>
+        <a href={mapa(v)} target="_blank" rel="noreferrer" className="boton secundario chico"><MapPin size={18} /> Ver ruta</a>
         {v.cliente_telefono && <a href={`tel:${v.cliente_telefono}`} className="boton secundario chico"><Phone size={18} /> Llamar a {v.cliente.replace(/\[[^\]]*\]\s*/g, '').split(' ')[0]}</a>}
       </div>
       <section className="tarjeta">
@@ -237,15 +246,15 @@ function Informe({ v, listo }: { v: Detalle; listo: () => void }) {
       <div className="formulario dos">
         <Campo etiqueta="Fecha" type="date" max={hoyISO()} value={f.fecha_realizada} onChange={c('fecha_realizada')} />
         <div className="formulario dos">
-          <Campo etiqueta="Llegué" type="time" value={f.hora_inicio} onChange={c('hora_inicio')} />
-          <Campo etiqueta="Terminé" type="time" value={f.hora_fin} onChange={c('hora_fin')} />
+          <Campo etiqueta="Hora de llegada" type="time" value={f.hora_inicio} onChange={c('hora_inicio')} />
+          <Campo etiqueta="Hora de término" type="time" value={f.hora_fin} onChange={c('hora_fin')} />
         </div>
       </div>
-      <AreaTexto etiqueta="¿Qué hiciste?" placeholder="Limpieza de los 12 paneles. Revisión del inversor y sus registros." value={f.trabajo_realizado} onChange={c('trabajo_realizado')} />
-      <AreaTexto etiqueta="¿Qué encontraste? (opcional)" placeholder="La batería entrega 61 % de su capacidad." value={f.hallazgos} onChange={c('hallazgos')} />
-      <AreaTexto etiqueta="¿Qué recomiendas? (opcional)" placeholder="Cambiar la batería antes de marzo." value={f.recomendaciones} onChange={c('recomendaciones')} />
-      <label className="check"><input type="checkbox" checked={f.requiere_inversion} onChange={(e) => setF({ ...f, requiere_inversion: e.target.checked })} /> <span><strong>Requiere una inversión</strong> (el cliente verá un aviso para pedir cotización)</span></label>
-      {f.requiere_inversion && <Campo etiqueta="¿Qué inversión?" placeholder="Reemplazo de batería" value={f.detalle_inversion} onChange={c('detalle_inversion')} />}
+      <AreaTexto etiqueta="Trabajo realizado" placeholder="Limpieza de los 12 paneles. Revisión del inversor y sus registros." value={f.trabajo_realizado} onChange={c('trabajo_realizado')} />
+      <AreaTexto etiqueta="Hallazgos (opcional)" placeholder="La batería entrega 61 % de su capacidad." value={f.hallazgos} onChange={c('hallazgos')} />
+      <AreaTexto etiqueta="Recomendaciones (opcional)" placeholder="Cambiar la batería antes de marzo." value={f.recomendaciones} onChange={c('recomendaciones')} />
+      <label className="check"><input type="checkbox" checked={f.requiere_inversion} onChange={(e) => setF({ ...f, requiere_inversion: e.target.checked })} /> <span><strong>Requiere inversión</strong> (el cliente recibe un aviso para pedir cotización)</span></label>
+      {f.requiere_inversion && <Campo etiqueta="Detalle de la inversión" placeholder="Reemplazo de batería" value={f.detalle_inversion} onChange={c('detalle_inversion')} />}
       <Campo etiqueta="Costo adicional en repuestos (opcional)" type="number" min="0" inputMode="numeric" value={f.costo_adicional} onChange={c('costo_adicional')} />
       <label className="archivo camara">
         <Camera size={22} />

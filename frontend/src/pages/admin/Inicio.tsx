@@ -1,117 +1,141 @@
-// T-36 · Mockup 046: inicio del administrador. Lo que pide atención hoy: indicadores, visitas de
-// hoy, pagos pendientes y solicitudes nuevas. Cada cosa lleva a la pantalla donde se resuelve.
+// Inicio del administrador (según la maqueta): lo que hay que hacer hoy, indicadores, próximas visitas
+// y, a la derecha, ENINTI con la satisfacción de sus clientes.
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Calendar, Check, CalendarDays, CircleCheck, CreditCard, Inbox, Phone, RefreshCw, Wrench, Zap } from 'lucide-react';
 import { useDatos } from '../../useDatos';
-import { Aviso, Cargando, Etiqueta, Kpi, Saludo } from '../../componentes';
+import { Aviso, Cargando, Etiqueta, type Tono } from '../../componentes';
 import { TIPOS_MANTENCION, fechaCorta, pesos } from '../../formato';
-import { TIPO_SOLICITUD } from '../../estados';
-import { whatsapp } from '../../contacto';
 import RegistrarGestion from './clientes/RegistrarGestion';
 
-interface Datos {
-  nombre: string; vigentes: number; ingreso_mensual: number; cobrado_mes: number; sin_plan: number; semana: number; semana_sin_tecnico: number;
-  atrasadas: number; solicitudes_nuevas: number; emergencias: number; por_validar: number;
-  pagos_pendientes: { suscripcion_id: number; cliente_id: number; cliente: string; telefono: string | null; instalacion: string; monto: number; quedan_dias: number }[];
-  por_cerrar?: { suscripcion_id: number; cliente: string; instalacion: string; monto: number; dias: number }[];
-  hoy: { id: number; tipo: string; hora_inicio: string | null; instalacion: string; cliente: string; tecnico: string | null }[];
-  solicitudes: { id: number; tipo: string; created_at: string; cliente: string; instalacion: string | null }[];
-  para_llamar: Llamar[];
-}
+interface Visita { id: number; tipo: string; fecha_programada: string; hora_inicio: string | null; instalacion: string; cliente: string; tecnico: string | null }
 interface Llamar {
   clave: string; motivo: 'pago' | 'vence' | 'cerrada'; cliente_id: number; cliente: string; telefono: string | null; instalacion: string;
-  suscripcion_id: number | null; dias: number; detalle: string; ultima_gestion: { tipo: string; fecha: string } | null;
+  suscripcion_id: number | null; dias: number; detalle: string;
 }
-const MENSAJE: Record<Llamar['motivo'], (x: Llamar) => string> = {
-  pago: (x) => `Hola ${x.cliente.split(' ')[0]}, te escribimos de ENINTI. El pago de este mes de ${x.instalacion} está pendiente: puedes pagarlo desde tu portal y así no pierdes tu suscripción.`,
-  vence: (x) => `Hola ${x.cliente.split(' ')[0]}, te escribimos de ENINTI. Tu suscripción de mantención de ${x.instalacion} está por vencer. ¿Quieres renovarla?`,
-  cerrada: (x) => `Hola ${x.cliente.split(' ')[0]}, te escribimos de ENINTI. Tu instalación ${x.instalacion} quedó sin suscripción de mantención. ¿Te gustaría retomarla?`,
-};
+interface Datos {
+  vigentes: number; ingreso_mensual: number; cobrado_mes: number; sin_plan: number; semana: number; por_validar: number;
+  pagos_pendientes: unknown[]; para_llamar: Llamar[];
+  solicitudes: { id: number; tipo: string; created_at: string; cliente: string; instalacion: string | null }[];
+  emergencias_lista: { id: number; created_at: string; cliente: string; instalacion: string | null }[];
+  atrasadas_lista: Visita[]; sin_tecnico_lista: Visita[]; proximas: Visita[];
+  empresa: { instalaciones: number; clientes: number; notas: { promedio: number | null; total: number; excelente: number; bueno: number; regular: number } };
+}
+interface Pendiente { clave: string; tono: Tono; titulo: string; detalle: string; accion: string; a?: string; llamar?: Llamar }
 
-const saludo = () => { const h = new Date().getHours(); return h < 12 ? 'Buenos días' : h < 20 ? 'Buenas tardes' : 'Buenas noches'; };
-const fechaHoy = () => new Date().toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^\w/, (l) => l.toUpperCase());
+// "hace 2 horas", "hace 3 días"
+function hace(fecha: string) {
+  const min = Math.max(1, Math.round((Date.now() - Date.parse(fecha)) / 60000));
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `hace ${h} ${h === 1 ? 'hora' : 'horas'}`;
+  const d = Math.round(h / 24);
+  return `hace ${d} ${d === 1 ? 'día' : 'días'}`;
+}
+const hora = (h: string | null) => (h ? ` · ${h.slice(0, 5)}` : '');
+const TIPO_SOLICITUD: Record<string, string> = { mantencion: 'mantención', consulta: 'cotización' };
 
 export default function Inicio() {
   const { datos: d, error, cargando, recargar } = useDatos<Datos>('/admin/inicio');
   const [anotar, setAnotar] = useState<Llamar | null>(null);
   if (cargando && !d) return <Cargando />;
-  if (!d) return <Aviso>{error}</Aviso>;
-  const nombre = d.nombre.split(' ')[0];
-  // Alertas: solo las que existen
-  const alertas = [
-    d.emergencias > 0 && { a: '/admin/solicitudes', icono: Zap, tono: 'mala', texto: `${d.emergencias} ${d.emergencias === 1 ? 'emergencia' : 'emergencias'} sin visita agendada` },
-    d.atrasadas > 0 && { a: '/admin/mantenciones', icono: AlertTriangle, tono: 'mala', texto: `${d.atrasadas} ${d.atrasadas === 1 ? 'visita atrasada' : 'visitas atrasadas'} sin informe` },
-    d.semana_sin_tecnico > 0 && { a: '/admin/mantenciones', icono: Wrench, tono: 'alerta', texto: `${d.semana_sin_tecnico} ${d.semana_sin_tecnico === 1 ? 'visita' : 'visitas'} de esta semana sin técnico` },
-    d.por_validar > 0 && { a: '/admin/pagos?vista=validar', icono: Inbox, tono: 'alerta', texto: `${d.por_validar} ${d.por_validar === 1 ? 'comprobante' : 'comprobantes'} por revisar` },
-  ].filter(Boolean) as { a: string; icono: typeof Zap; tono: string; texto: string }[];
+  if (!d) return <Aviso>{error || 'No se pudo cargar el inicio.'}</Aviso>;
+
+  const pendientes: Pendiente[] = [
+    ...d.emergencias_lista.map((s) => ({ clave: `e${s.id}`, tono: 'mala' as Tono, titulo: 'Emergencia sin visita', detalle: [s.instalacion, s.cliente, hace(s.created_at)].filter(Boolean).join(' · '), accion: 'Agendar visita', a: `/admin/solicitudes?id=${s.id}` })),
+    ...d.sin_tecnico_lista.map((m) => ({ clave: `t${m.id}`, tono: 'mala' as Tono, titulo: 'Visita sin técnico', detalle: `${m.instalacion} · ${m.cliente} · ${fechaCorta(m.fecha_programada)}`, accion: 'Asignar técnico', a: `/admin/mantenciones/${m.id}` })),
+    ...d.atrasadas_lista.map((m) => ({ clave: `a${m.id}`, tono: 'alerta' as Tono, titulo: 'Informe atrasado', detalle: `${m.instalacion} · visita del ${fechaCorta(m.fecha_programada)}${m.tecnico ? ` · ${m.tecnico}` : ''}`, accion: 'Revisar visita', a: `/admin/mantenciones/${m.id}` })),
+    ...d.para_llamar.map((x) => ({
+      clave: x.clave, tono: (x.motivo === 'vence' ? 'alerta' : x.motivo === 'pago' ? 'mala' : 'neutra') as Tono,
+      titulo: x.motivo === 'vence' ? (x.dias <= 0 ? 'Plan vence hoy' : `Plan por vencer en ${x.dias} ${x.dias === 1 ? 'día' : 'días'}`) : x.motivo === 'pago' ? 'Pago pendiente' : 'Cliente por recuperar',
+      detalle: [x.cliente, x.instalacion, x.telefono].filter(Boolean).join(' · '), accion: 'Anotar llamada', llamar: x,
+    })),
+    ...d.solicitudes.filter((s) => s.tipo !== 'emergencia').map((s) => ({ clave: `s${s.id}`, tono: 'info' as Tono, titulo: `Solicitud nueva de ${TIPO_SOLICITUD[s.tipo] ?? 'mantención'}`, detalle: [s.cliente, s.instalacion, hace(s.created_at)].filter(Boolean).join(' · '), accion: 'Responder', a: `/admin/solicitudes?id=${s.id}` })),
+    ...(d.por_validar > 0 ? [{ clave: 'validar', tono: 'alerta' as Tono, titulo: `${d.por_validar} ${d.por_validar === 1 ? 'comprobante' : 'comprobantes'} de pago por revisar`, detalle: 'Pagos informados por clientes', accion: 'Revisar pagos', a: '/admin/pagos?vista=validar' }] : []),
+  ];
+  const n = d.empresa.notas;
+  const pct = (x: number) => (n.total ? Math.round((x / n.total) * 1000) / 10 : 0);
+  const [ex, bu, re] = [pct(n.excelente), pct(n.bueno), pct(n.regular)];
+  const ARCO = 251; // largo del semicírculo del medidor
 
   return (
-    <>
-      <Saludo fecha={fechaHoy()} titulo={`${saludo()}, ${nombre}`}
-        texto={alertas.length ? `Hay ${alertas.length} ${alertas.length === 1 ? 'cosa' : 'cosas'} por revisar.` : 'Todo al día. No hay nada urgente.'}>
-        {alertas.length > 0 && (
-          <div className="saludo-alertas">
-            {alertas.map((x) => <Link key={x.texto} to={x.a} className={`pildora-alerta ${x.tono}`}><x.icono size={16} />{x.texto}<span>Revisar ›</span></Link>)}
+    <div className="inicio-admin">
+      <div className="inicio-principal">
+        <section className="tarjeta para-hoy" aria-label="Para hacer hoy">
+          <header className="para-hoy-cabecera"><h2>Para hacer hoy</h2><span className="suave">{pendientes.length ? `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}` : 'Sin pendientes'}</span></header>
+          {pendientes.length === 0 ? <div className="para-hoy-fila"><Etiqueta tono="buena">Todo al día</Etiqueta></div> : pendientes.map((x) => (
+            <div key={x.clave} className="para-hoy-fila">
+              <span className="para-hoy-texto"><Etiqueta tono={x.tono}>{x.titulo}</Etiqueta><small>{x.detalle}</small></span>
+              {x.llamar
+                ? <button type="button" className="boton secundario chico" onClick={() => setAnotar(x.llamar!)}>{x.accion}</button>
+                : <Link to={x.a!} className={`boton chico ${x.tono === 'mala' ? 'primario' : 'secundario'}`}>{x.accion}</Link>}
+            </div>
+          ))}
+        </section>
+
+        <section className="kpis-fila" aria-label="Indicadores">
+          <div><span className="lab">Suscripciones activas</span><strong>{d.vigentes}</strong><Link to="/admin/suscripciones" className="enlace">{pesos(d.ingreso_mensual)} al mes ›</Link></div>
+          <div><span className="lab">Cobrado este mes</span><strong>{pesos(d.cobrado_mes)}</strong><Link to="/admin/pagos" className="enlace">Ver pagos ›</Link></div>
+          <div><span className="lab">Pagos pendientes</span><strong>{d.pagos_pendientes.length}</strong><Link to="/admin/pagos" className="enlace">Ver pagos ›</Link></div>
+          <div><span className="lab">Visitas esta semana</span><strong>{d.semana}</strong><Link to="/admin/mantenciones" className="enlace">Ver agenda ›</Link></div>
+        </section>
+
+        <section className="inicio-visitas">
+          <header className="fila-titulo"><h2>Próximas visitas</h2><Link to="/admin/mantenciones" className="enlace">Ver agenda ›</Link></header>
+          {d.proximas.length === 0 ? <p className="vacio">No hay visitas agendadas.</p> : (
+            <div className="tabla">
+              <table>
+                <thead><tr><th>Instalación</th><th>Fecha</th><th>Tipo</th><th>Técnico</th><th>Estado</th></tr></thead>
+                <tbody>{d.proximas.map((m) => (
+                  <tr key={m.id}>
+                    <td><Link to={`/admin/mantenciones/${m.id}`}><strong>{m.instalacion}</strong></Link><small>{m.cliente}</small></td>
+                    <td>{fechaCorta(m.fecha_programada)}{hora(m.hora_inicio)}</td>
+                    <td>{TIPOS_MANTENCION[m.tipo]}</td>
+                    <td>{m.tecnico ?? '—'}</td>
+                    <td>{!m.tecnico ? <Etiqueta tono="mala">Sin técnico</Etiqueta> : m.tipo === 'instalacion' ? <Etiqueta tono="info">Instalación nueva</Etiqueta> : <Etiqueta tono="info">Agendada</Etiqueta>}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+
+      <aside className="inicio-lateral" aria-label="ENINTI">
+        <div className="empresa">
+          <span className="empresa-sello" aria-hidden="true">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1E1E1E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" /></svg>
+          </span>
+          <strong className="empresa-nombre">ENINTI</strong>
+          <span className="suave">Energía solar · Zona norte</span>
+          <div className="empresa-cifras">
+            <div><strong>{d.empresa.instalaciones}</strong><span>Instalaciones</span></div>
+            <div><strong>{d.empresa.clientes}</strong><span>Clientes</span></div>
+            <div><strong>{n.promedio !== null ? n.promedio.toLocaleString('es-CL') : '—'}</strong><span>Nota visitas</span></div>
           </div>
-        )}
-        <Link to="/admin/mantenciones" className="boton secundario chico"><Calendar size={18} /> Ver calendario</Link>
-      </Saludo>
-
-      <div className="kpis">
-        <Kpi icono={RefreshCw} titulo="Suscripciones activas" ayuda="Suscripciones vigentes hoy. No cuenta las vencidas, canceladas ni cerradas. Abajo: lo que suman al mes." valor={d.vigentes} enlace={`${pesos(d.ingreso_mensual)} al mes`} a="/admin/suscripciones" />
-        <Kpi icono={CreditCard} titulo="Cobrado este mes" ayuda="Suma de los pagos recibidos desde el día 1 de este mes: tarjeta, Flow o registrados por ENINTI." valor={pesos(d.cobrado_mes)} enlace="Ver pagos" a="/admin/pagos" tono="destacada" />
-        <Kpi icono={CircleCheck} titulo="Pagos pendientes" ayuda="Suscripciones vigentes con el mes en curso sin pagar y dentro del plazo de 7 días. Abajo: las que ya pasaron el plazo sin pagar; el proceso diario de cobros las cierra por falta de pago." valor={d.pagos_pendientes.length} enlace={(d.por_cerrar ?? []).length ? `${(d.por_cerrar ?? []).length} con plazo vencido, por cerrarse` : 'Ver pagos'} a="/admin/pagos" tono={d.pagos_pendientes.length || (d.por_cerrar ?? []).length ? 'mala' : undefined} />
-        <Kpi icono={CalendarDays} titulo="Visitas esta semana" ayuda="Mantenciones agendadas desde hoy hasta 6 días más. Abajo: instalaciones sin suscripción vigente." valor={d.semana} enlace={`${d.sin_plan} instalaciones sin suscripción`} a="/admin/mantenciones" />
-      </div>
-
-      <div className="grilla-3 arriba-alineado inicio-listas">
-        <section className="tarjeta">
-          <header className="tarjeta-cabecera"><h2><span className="cabecera-icono"><CalendarDays size={16} /></span>Visitas de hoy</h2><Link to="/admin/mantenciones">Calendario ›</Link></header>
-          {d.hoy.length === 0 ? <p className="suave">No hay visitas hoy.</p> : (
-            <ul className="lista-simple">{d.hoy.map((m) => (
-              <li key={m.id}><Link to={`/admin/mantenciones/${m.id}`} className="fila-enlace">
-                <span><strong>{m.hora_inicio ? m.hora_inicio.slice(0, 5) : 'Sin hora'} · {m.instalacion}</strong><small className="suave">{m.cliente} · {m.tecnico ?? 'sin técnico'}</small></span>
-                {m.tipo === 'emergencia' ? <Etiqueta tono="mala">Emergencia</Etiqueta> : <Etiqueta tono="neutra">{TIPOS_MANTENCION[m.tipo]}</Etiqueta>}
-              </Link></li>
-            ))}</ul>
+        </div>
+        <div className="tarjeta satisfaccion">
+          <h2>Satisfacción del cliente</h2>
+          {n.total === 0 ? <p className="suave">Aún no hay calificaciones de visitas.</p> : (
+            <>
+              <svg width="200" height="112" viewBox="0 0 200 112" role="img" aria-label={`${ex} % excelente, ${bu} % bueno, ${re} % regular`}>
+                <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#F0F3F5" strokeWidth="24" />
+                <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#F7C325" strokeWidth="24" strokeDasharray={`${(ex / 100) * ARCO} 400`} />
+                <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#7A5200" strokeWidth="24" strokeDasharray={`${(bu / 100) * ARCO} 400`} strokeDashoffset={-(ex / 100) * ARCO} />
+                <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#D9CFB8" strokeWidth="24" strokeDasharray={`${(re / 100) * ARCO} 400`} strokeDashoffset={-((ex + bu) / 100) * ARCO} />
+              </svg>
+              <strong className="satisfaccion-nota">{n.promedio?.toLocaleString('es-CL')}</strong>
+              <span className="suave satisfaccion-sub">nota promedio de las visitas</span>
+              <div className="satisfaccion-partes">
+                <div style={{ borderTopColor: '#F7C325' }}><strong>{ex.toLocaleString('es-CL')}%</strong><span>Excelente</span></div>
+                <div style={{ borderTopColor: '#7A5200' }}><strong>{bu.toLocaleString('es-CL')}%</strong><span>Bueno</span></div>
+                <div style={{ borderTopColor: '#D9CFB8' }}><strong>{re.toLocaleString('es-CL')}%</strong><span>Regular</span></div>
+              </div>
+            </>
           )}
-        </section>
-
-        <section className="tarjeta">
-          <header className="tarjeta-cabecera"><h2><span className="cabecera-icono"><Phone size={16} /></span>Para llamar hoy</h2></header>
-          {d.para_llamar.length === 0 ? <p className="vacio-ok"><Check size={16} /> Nadie a quien llamar hoy.</p> : (
-            <ul className="lista-simple">{d.para_llamar.map((x) => {
-              const wa = whatsapp(x.telefono, MENSAJE[x.motivo](x));
-              return (
-                <li key={x.clave}>
-                  <span><Link to={`/admin/clientes/${x.cliente_id}`}><strong>{x.cliente}</strong></Link>
-                    <small className={x.motivo === 'vence' ? 'suave' : 'texto-malo'}>{x.detalle}</small>
-                    <small className="suave">{x.instalacion}{x.ultima_gestion ? ` · último contacto ${fechaCorta(x.ultima_gestion.fecha)}` : ''}</small></span>
-                  <span className="acciones fila-acciones">
-                    {wa && <a href={wa} target="_blank" rel="noreferrer" className="boton secundario mini">WhatsApp</a>}
-                    <button type="button" className="boton suave mini" onClick={() => setAnotar(x)}>Anotar</button>
-                  </span>
-                </li>
-              );
-            })}</ul>
-          )}
-        </section>
-
-        <section className="tarjeta">
-          <header className="tarjeta-cabecera"><h2><span className="cabecera-icono"><Inbox size={16} /></span>Solicitudes nuevas</h2><Link to="/admin/solicitudes">Ver todas ›</Link></header>
-          {d.solicitudes.length === 0 ? <p className="vacio-ok"><Check size={16} /> No hay solicitudes nuevas.</p> : (
-            <ul className="lista-simple">{d.solicitudes.map((s) => (
-              <li key={s.id}><Link to={`/admin/solicitudes?id=${s.id}`} className="fila-enlace">
-                <span><strong>{s.cliente}</strong><small className="suave">{s.instalacion ?? 'Sin instalación'}</small></span>
-                <Etiqueta tono={s.tipo === 'emergencia' ? 'mala' : 'neutra'}>{TIPO_SOLICITUD[s.tipo]}</Etiqueta>
-              </Link></li>
-            ))}</ul>
-          )}
-        </section>
-      </div>
+        </div>
+      </aside>
       {anotar && <RegistrarGestion clienteId={anotar.cliente_id} clienteNombre={anotar.cliente} suscripcionId={anotar.suscripcion_id ?? undefined}
         motivoInicial={anotar.detalle} cerrar={() => setAnotar(null)} listo={() => { setAnotar(null); recargar(); }} />}
-    </>
+    </div>
   );
 }

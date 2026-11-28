@@ -58,7 +58,7 @@ export function MantencionesPortal() {
                   <Link to={`/portal/mantenciones/${m.id}`}>
                     <Calendarito f={m.fecha_realizada ?? m.fecha_programada} />
                     <span className="lista-mantenciones-texto">
-                      <strong>Mantención {TIPOS_MANTENCION[m.tipo].toLowerCase()}</strong>
+                      <strong>{m.tipo === 'instalacion' ? 'Instalación' : `Mantención ${TIPOS_MANTENCION[m.tipo].toLowerCase()}`}</strong>
                       <small>{m.instalacion}{m.hora_inicio ? ` · ${hora(m.hora_inicio)}${m.hora_fin ? ` a ${hora(m.hora_fin)}` : ''}` : ''}{m.numero_en_plan ? ` · ${m.numero_en_plan} de ${m.del_plan} del plan` : ''}</small>
                       {m.estado === 'realizada'
                         ? (m.calificacion_cliente ? <Etiqueta tono="buena">{'★'.repeat(m.calificacion_cliente)} Calificada</Etiqueta> : <Etiqueta tono="alerta">Califícala</Etiqueta>)

@@ -1,9 +1,10 @@
-// Mockups 001 (escritorio) y 002 (celular): ingreso con Supabase Auth
+// Ingreso (Supabase Auth): tarjeta central sobre fondo con las flechas de Syntia
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Lock, Mail } from 'lucide-react';
 import { api, type Sesion } from '../../api';
 import { useSesion } from '../../sesion';
-import { Marca } from '../../componentes';
+import { Logo } from '../../componentes';
 
 export default function Login() {
   const { usuario, entrar } = useSesion();
@@ -35,78 +36,62 @@ export default function Login() {
   };
 
   return (
-    <div className="login">
-      <header className="login-barra solo-escritorio">
-        <Marca />
-        <nav>
-          <Link to="/ayuda">Ayuda</Link>
-          <Link to="/contacto">Contacto</Link>
-        </nav>
-      </header>
-
-      <div className="login-cuerpo">
-        <aside className="login-foto" aria-hidden="true">
-          <div className="login-lema solo-escritorio">
-            <p className="lema">Energía solar para el norte de Chile.</p>
-            <p className="sublema">Instalación de paneles solares · Zona norte</p>
-          </div>
-        </aside>
-
-        <main className="login-panel">
-          <form className="login-form" onSubmit={enviar} noValidate>
-            <h1 className="titulo-grande">
-              <strong>Syntia.</strong> <span className="solo-escritorio">Inicia sesión para continuar.</span>
-              <span className="solo-celular">Inicia sesión.</span>
-            </h1>
-
-            <label className="campo">
-              <span className="oculto">Correo electrónico</span>
-              <input type="email" autoComplete="email" inputMode="email" placeholder="Correo electrónico" required
-                value={correo} onChange={(e) => setCorreo(e.target.value)} />
-            </label>
-
-            <label className="campo campo-password">
-              <span className="oculto">Contraseña</span>
-              <input type={mostrar ? 'text' : 'password'} autoComplete="current-password" placeholder="Contraseña" required
-                value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" className="enlace" onClick={() => setMostrar(!mostrar)}
-                aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}>
-                {mostrar ? 'Ocultar' : 'Mostrar'}
-              </button>
-            </label>
-
-            <div className="login-opciones">
-              <label className="check solo-escritorio">
-                <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
-                <span>Recordarme</span>
-              </label>
-              <Link to="/recuperar" className="enlace">¿Olvidaste tu contraseña?</Link>
-            </div>
-
-            {mensaje && !error && <p className="aviso aviso-ok" role="status">{mensaje}</p>}
-            {error && <p className="aviso aviso-error" role="alert">{error}</p>}
-
-            <button className="boton primario" disabled={enviando}>
-              {enviando ? 'Ingresando…' : <><span className="solo-escritorio">Continuar</span><span className="solo-celular">Ingresar</span></>}
-            </button>
-
-            <div className="separador">
-              <span className="solo-escritorio">o</span>
-              <span className="solo-celular">¿Primera vez?</span>
-            </div>
-
-            <Link to="/acceso" className="boton secundario">
-              <span className="solo-escritorio">¿Primera vez? Pide tu acceso</span>
-              <span className="solo-celular">Pide tu acceso</span>
-            </Link>
-
-            <p className="login-legal">
-              Al continuar aceptas los <Link to="/terminos">Términos de uso</Link> y
-              la <Link to="/privacidad">Política de privacidad</Link>.
-            </p>
-          </form>
-        </main>
+    <div className="ingreso">
+      {/* Decoración: flechas, barras y puntos (no se leen en voz alta) */}
+      <div className="ingreso-fondo" aria-hidden="true">
+        <svg className="ingreso-flechas" viewBox="0 0 300 240"><path d="M-60 20h90l100 100-100 100h-90l100-100z" fill="#FFE7A3" /><path d="M70 20h90l100 100-100 100H70l100-100z" fill="#FFE7A3" opacity="0.85" /></svg>
+        <svg className="ingreso-barras" viewBox="0 0 120 100"><rect x="0" y="36" width="20" height="64" rx="3" /><rect x="30" y="0" width="20" height="100" rx="3" /><rect x="60" y="60" width="20" height="40" rx="3" /><rect x="90" y="22" width="20" height="78" rx="3" /></svg>
+        <svg className="ingreso-puntos" viewBox="0 0 88 60">{[0, 1, 2].flatMap((f) => [0, 1, 2, 3].map((c) => <rect key={`${f}${c}`} x={c * 24} y={f * 24} width="12" height="12" rx="3" />))}</svg>
+        <svg className="ingreso-contorno" viewBox="0 0 240 200"><path d="M10 10l100 90-100 90 30-90zM100 10l100 90-100 90 30-90z" fill="none" strokeWidth="9" strokeLinejoin="round" /></svg>
       </div>
+
+      <main className="ingreso-tarjeta">
+        <div className="ingreso-logo"><Logo variante="linea" tamano={32} /></div>
+        <form className="ingreso-form" onSubmit={enviar} noValidate>
+          <h1>Iniciar sesión</h1>
+
+          <label className="ingreso-campo">
+            <span className="ingreso-etiqueta">Correo electrónico</span>
+            <span className="ingreso-caja">
+              <Mail size={18} aria-hidden="true" />
+              <input type="email" autoComplete="email" inputMode="email" placeholder="nombre@correo.cl" required
+                value={correo} onChange={(e) => setCorreo(e.target.value)} />
+            </span>
+          </label>
+
+          <label className="ingreso-campo">
+            <span className="ingreso-etiqueta">Contraseña</span>
+            <span className="ingreso-caja">
+              <Lock size={18} aria-hidden="true" />
+              <input type={mostrar ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" required
+                value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="ingreso-mostrar" onClick={() => setMostrar(!mostrar)}
+                aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{mostrar ? 'Ocultar' : 'Mostrar'}</button>
+            </span>
+          </label>
+
+          <div className="ingreso-opciones">
+            <label className="check">
+              <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
+              <span>Recordar sesión</span>
+            </label>
+            <Link to="/recuperar" className="ingreso-enlace">Recuperar contraseña</Link>
+          </div>
+
+          {mensaje && !error && <p className="aviso aviso-ok" role="status">{mensaje}</p>}
+          {error && <p className="aviso aviso-error" role="alert">{error}</p>}
+
+          <button className="boton primario" disabled={enviando}>{enviando ? 'Ingresando…' : 'Ingresar'}</button>
+
+          <div className="ingreso-separador"><span>o</span></div>
+
+          <Link to="/acceso" className="boton secundario ingreso-acceso">¿Primera vez? <strong>Pedir acceso</strong></Link>
+
+          <p className="ingreso-legal">
+            Al ingresar se aceptan los <Link to="/terminos">Términos de uso</Link> y la <Link to="/privacidad">Política de privacidad</Link>.
+          </p>
+        </form>
+      </main>
     </div>
   );
 }

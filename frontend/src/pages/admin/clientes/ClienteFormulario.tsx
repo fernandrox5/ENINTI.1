@@ -59,7 +59,7 @@ export default function ClienteFormulario({ id, inicial, cerrar, listo }: {
           <option value="">Sin indicar</option>
           {localidades?.map((l) => <option key={l.id} value={l.id}>{l.nombre} ({l.comuna})</option>)}
         </Selector>
-        <Selector etiqueta="¿Cómo llegó?" value={f.origen} onChange={cambiar('origen')}>
+        <Selector etiqueta="Origen del cliente" value={f.origen} onChange={cambiar('origen')}>
           <option value="">Sin indicar</option>
           {[...new Set([...ORIGENES, ...(f.origen ? [f.origen] : [])])].map((o) => <option key={o}>{o}</option>)}
         </Selector>

@@ -76,7 +76,7 @@ export default function SuscripcionDetalle() {
           </p>
         </div>
         <div className="acciones">
-          {s.estado !== 'cerrada' && !s.siguiente && <button type="button" className="boton peligro chico" onClick={() => abrir('cerrar')}>Cerrar</button>}
+          {s.estado !== 'cerrada' && !s.siguiente && <button type="button" className="boton peligro chico" onClick={() => abrir('cerrar')}>Cerrar suscripción</button>}
         </div>
       </div>
       <Aviso tipo="ok">{aviso || avisoAlLlegar}</Aviso>
@@ -208,7 +208,7 @@ function Cerrar({ s, cerrar, listo }: { s: DetalleSuscripcion; cerrar: () => voi
           {MOTIVOS_CIERRE.map((m) => <option key={m}>{m}</option>)}
         </Selector>
         <Campo etiqueta="Fecha de cierre" type="date" value={fecha} min={s.fecha_inicio} onChange={(e) => setFecha(e.target.value)} />
-        {motivo === 'Otro' && <div className="completo"><Campo etiqueta="¿Cuál es el motivo?" value={otro} onChange={(e) => setOtro(e.target.value)} autoFocus /></div>}
+        {motivo === 'Otro' && <div className="completo"><Campo etiqueta="Detalle del motivo" value={otro} onChange={(e) => setOtro(e.target.value)} autoFocus /></div>}
         <p className="nota-peligro completo">
           {futuras.length === 0 ? 'No hay mantenciones futuras que cancelar. '
             : `Se ${futuras.length === 1 ? 'cancelará sola 1 mantención futura' : `cancelarán solas ${futuras.length} mantenciones futuras`} (${futuras.map((m) => fechaCorta(m.fecha_programada)).join(', ')}). `}

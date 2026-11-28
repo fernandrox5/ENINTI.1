@@ -107,7 +107,7 @@ export default function Pagos() {
         </section>}
       </div>
       {d.suscripciones.length === 0 && (
-        <Vacio>Tus instalaciones no tienen una suscripción de mantención vigente, así que no tienes pagos mensuales. <Link to="/portal/planes">Conoce los planes</Link></Vacio>
+        <Vacio>Tus instalaciones no tienen una suscripción de mantención vigente, así que no tienes pagos mensuales. <Link to="/portal/planes">Ver planes</Link></Vacio>
       )}
 
       {cancelar && <Cancelar s={cancelar} cerrar={() => setCancelar(null)} listo={(hasta) => { setCancelar(null); setAvisoCancelar(`Listo: tu suscripción quedó cancelada. Sigues cubierto hasta el ${fechaCorta(hasta)} y no se te cobrará más.`); recargar(); }} />}
@@ -150,13 +150,13 @@ function Cancelar({ s, cerrar, listo }: { s: Suscripcion; cerrar: () => void; li
     <Modal titulo="Cancelar suscripción" cerrar={cerrar}>
       <form className="formulario" onSubmit={enviar} noValidate>
         <p>Vas a cancelar el {s.tipo_nombre} de <strong>{s.instalacion_nombre || s.direccion}</strong>. Sigues cubierto hasta el fin del mes que ya pagaste{s.pagado_hasta ? ` (${fechaCorta(s.pagado_hasta)})` : ''} y no se te cobrará más. Las mantenciones posteriores se cancelan.</p>
-        <Selector etiqueta="¿Por qué cancelas?" value={motivo} onChange={(e) => setMotivo(e.target.value)}>
+        <Selector etiqueta="Motivo de la cancelación" value={motivo} onChange={(e) => setMotivo(e.target.value)}>
           {MOTIVOS_CANCELAR.map((m) => <option key={m}>{m}</option>)}
         </Selector>
         <p className="suave">Si cambias de opinión, puedes volver a contratar cuando quieras desde Planes.</p>
         <Aviso>{error}</Aviso>
         <div className="botones">
-          <button type="button" className="boton suave chico" onClick={cerrar}>Mantener mi plan</button>
+          <button type="button" className="boton suave chico" onClick={cerrar}>Mantener plan</button>
           <button className="boton peligro lleno chico" disabled={enviando}>{enviando ? 'Cancelando…' : 'Cancelar suscripción'}</button>
         </div>
       </form>

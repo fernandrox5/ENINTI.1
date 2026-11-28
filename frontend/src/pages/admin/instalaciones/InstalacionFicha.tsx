@@ -5,7 +5,7 @@ import { Plus, Upload } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
 import { Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Selector, Vacio, Volver } from '../../../componentes';
-import { TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, pesos, FRECUENCIAS } from '../../../formato';
+import { TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, hoyISO, pesos, FRECUENCIAS } from '../../../formato';
 import { ESTADO_MANTENCION, estadoSuscripcion, situacionInstalacion } from '../../../estados';
 import { CamposEquipo, EQUIPO_VACIO, SISTEMAS_LARGO, describirEquipo, equipoParaApi, fechaOGuion, vidaUtil, type DatosEquipo, type Opciones, subirArchivo } from './comun';
 
@@ -23,6 +23,7 @@ export interface FichaInstalacion {
   id: number; codigo: string; nombre: string | null; direccion: string; localidad_id: number | null; localidad: string | null; comuna: string | null;
   latitud: string | null; longitud: string | null; fecha_instalacion: string | null; potencia_kwp: string | null; tipo_sistema: string | null;
   instalada_por_eninti: boolean; instalador_id: number | null; instalador: string | null; instalador_empresa: string | null; notas: string | null; activa: boolean;
+  instalada: boolean;
   cliente_id: number; cliente: string; cliente_email: string | null;
   equipos: Equipo[];
   documentos: { id: number; tipo: string; nombre: string; visible_cliente: boolean; created_at: string; subido_por: string | null }[];
@@ -37,7 +38,7 @@ export default function InstalacionFicha() {
   const navegar = useNavigate();
   const { datos: i, error, cargando, recargar } = useDatos<FichaInstalacion>(`/admin/instalaciones/${id}`);
   const [pestana, setPestana] = useState<Pestana>('resumen');
-  const [modal, setModal] = useState<'editar' | 'equipo' | 'documento' | null>(null);
+  const [modal, setModal] = useState<'editar' | 'equipo' | 'documento' | 'instalada' | null>(null);
   const [aviso, setAviso] = useState('');
 
   if (cargando && !i) return <Cargando />;
@@ -46,6 +47,8 @@ export default function InstalacionFicha() {
   const vigente = i.suscripciones.find((s) => s.estado === 'vigente') ?? null;
   const [tono, texto] = situacionInstalacion(vigente ? { suscripcion_id: vigente.id, dias_restantes: vigente.dias_restantes, periodos_adeudados: vigente.periodos_adeudados, pagos_por_validar: vigente.pagos_por_validar } : {});
   const activos = i.equipos.filter((e) => e.activo);
+  // Por instalar: su visita de instalación agendada, o ninguna si se canceló
+  const visitaInstalacion = i.instalada !== false ? null : i.mantenciones.find((m) => m.tipo === 'instalacion' && m.estado === 'programada') ?? null;
   const listo = (m: string) => { setModal(null); setAviso(m); recargar(); };
 
   const cambiarActiva = async () => {
@@ -84,16 +87,29 @@ export default function InstalacionFicha() {
           <p>
             <Link to={`/admin/clientes/${i.cliente_id}`}>{i.cliente}</Link> · {i.localidad || 'Sin localidad'}
             {' '}<Etiqueta tono={tono} punto={tono !== 'neutra'}>{vigente ? texto.replace(/^Vence/, 'Suscripción vence') : 'Sin suscripción'}</Etiqueta>
+            {i.instalada === false && <Etiqueta tono={visitaInstalacion ? 'info' : 'alerta'}>{visitaInstalacion ? 'Instalación agendada' : 'Por instalar'}</Etiqueta>}
             {!i.activa && <Etiqueta tono="mala">Desactivada</Etiqueta>}
             <span className="codigo-chico">{i.codigo}</span>
           </p>
         </div>
         <div className="acciones">
           <button type="button" className="boton suave chico" onClick={() => setModal('editar')}>Editar datos</button>
-          <Link to={`/admin/mantenciones?nueva=1&instalacion=${i.id}`} className="boton primario chico">Agendar mantención</Link>
+          <Link to={`/admin/mantenciones?nueva=1&instalacion=${i.id}`} className="boton primario chico">Agendar visita</Link>
         </div>
       </div>
       <Aviso tipo="ok">{aviso}</Aviso>
+      {i.instalada === false && (visitaInstalacion ? (
+        <p className="nota-info"><span>Instalación agendada para el <strong>{fechaOGuion(visitaInstalacion.fecha_programada)}</strong> · {visitaInstalacion.tecnico || 'sin técnico'}. Queda hecha cuando se envía el informe de la visita.</span>
+          <Link to={`/admin/mantenciones/${visitaInstalacion.id}`} className="enlace">Ver la visita ›</Link></p>
+      ) : (
+        <div className="aviso aviso-info fecha-aviso">
+          <p><strong>Instalación pendiente.</strong> Su visita de instalación se canceló: agéndala de nuevo o confirma que ya está instalada.</p>
+          <div className="acciones">
+            <Link to={`/admin/mantenciones?nueva=1&instalacion=${i.id}&tipo=instalacion`} className="boton primario chico">Agendar instalación</Link>
+            <button type="button" className="boton secundario chico" onClick={() => setModal('instalada')}>Confirmar instalación</button>
+          </div>
+        </div>
+      ))}
 
       <Pestanas<Pestana> valor={pestana} cambiar={setPestana} opciones={[
         ['resumen', 'Resumen'], ['equipos', 'Equipos', activos.length], ['documentos', 'Documentos', i.documentos.length],
@@ -107,7 +123,7 @@ export default function InstalacionFicha() {
             <div className="mosaico-datos">
               <div><span>Potencia</span><strong>{i.potencia_kwp ? `${Number(i.potencia_kwp).toLocaleString('es-CL')} kWp` : '—'}</strong></div>
               <div><span>Sistema</span><strong>{i.tipo_sistema ? SISTEMAS_LARGO[i.tipo_sistema] : '—'}</strong></div>
-              <div><span>Instalada el</span><strong>{fechaOGuion(i.fecha_instalacion)}</strong></div>
+              <div><span>{i.instalada !== false ? 'Instalada el' : 'Fecha prevista'}</span><strong>{fechaOGuion(i.fecha_instalacion)}</strong></div>
               <div><span>Instaló</span><strong>{i.instalada_por_eninti ? ['ENINTI', i.instalador].filter(Boolean).join(' · ') : `Otro instalador${i.instalador ? ` · ${i.instalador}` : ''}`}</strong></div>
               <div className="ancho"><span>Dirección</span><strong>{i.localidad && !i.direccion.includes(i.localidad) ? `${i.direccion}, ${i.localidad}` : i.direccion}</strong>
                 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.latitud && i.longitud ? `${i.latitud},${i.longitud}` : `${i.direccion}, ${i.localidad ?? ''}, Chile`)}`} target="_blank" rel="noreferrer">Ver en el mapa ›</a></div>
@@ -227,6 +243,7 @@ export default function InstalacionFicha() {
       {modal === 'editar' && <EditarInstalacion i={i} cerrar={() => setModal(null)} listo={() => listo('Cambios guardados')} />}
       {modal === 'equipo' && <AgregarEquipo instalacionId={i.id} cerrar={() => setModal(null)} listo={() => listo('Equipo agregado')} />}
       {modal === 'documento' && <SubirDocumento instalacionId={i.id} cerrar={() => setModal(null)} listo={() => listo('Documento subido')} />}
+      {modal === 'instalada' && <ConfirmarInstalada instalacionId={i.id} cerrar={() => setModal(null)} listo={() => listo('Instalación confirmada')} />}
     </>
   );
 }
@@ -293,6 +310,34 @@ export function CamposInstalacion({ f, c, setF, op, codigo }: {
         <span>La instaló ENINTI</span>
       </label>
     </>
+  );
+}
+
+// Instalación por instalar cuya visita se canceló: se confirma que ya está hecha, con su fecha
+function ConfirmarInstalada({ instalacionId, cerrar, listo }: { instalacionId: number; cerrar: () => void; listo: () => void }) {
+  const [fecha, setFecha] = useState(hoyISO());
+  const [error, setError] = useState('');
+  const [guardando, setGuardando] = useState(false);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setGuardando(true);
+    try {
+      await api(`/admin/instalaciones/${instalacionId}/instalada`, { method: 'POST', body: { fecha } });
+      listo();
+    } catch (err) { setError((err as Error).message); setGuardando(false); }
+  };
+  return (
+    <Modal titulo="Confirmar instalación" cerrar={cerrar} ancho={420}>
+      <form className="formulario" onSubmit={enviar}>
+        <Campo etiqueta="Fecha de instalación" type="date" max={hoyISO()} value={fecha} onChange={(e) => setFecha(e.target.value)} />
+        <Aviso>{error}</Aviso>
+        <div className="botones">
+          <button type="button" className="boton secundario" onClick={cerrar}>Cancelar</button>
+          <button className="boton primario" disabled={guardando}>{guardando ? 'Guardando…' : 'Confirmar'}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 

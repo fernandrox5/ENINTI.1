@@ -1,22 +1,22 @@
 // T-21 · Mockup 072: listado de suscripciones por estado (vigentes, vencidas, cerradas) y situación de pago
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { RefreshCw, Search } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { useDatos } from '../../../useDatos';
-import { Aviso, Cargando, Etiqueta, Titulo, Vacio, type Tono } from '../../../componentes';
-import { fechaCorta } from '../../../formato';
+import { Aviso, Cargando, Etiqueta, Vacio, type Tono } from '../../../componentes';
+import { fechaCorta, pesos } from '../../../formato';
 
 type Estado = 'vigente' | 'vencida' | 'cerrada';
-type Vista = 'todas' | 'vigentes' | 'pendientes' | 'terminadas';
+type Vista = 'todas' | 'vigentes' | 'por_vencer' | 'pendientes' | 'terminadas';
 export interface FilaSuscripcion {
   id: number; codigo: string; estado: Estado; tipo_nombre: string; fecha_inicio: string; fecha_termino: string; fecha_cierre: string | null;
   motivo_cierre: string | null; dias_restantes: number; pagado_hasta: string | null; periodos_adeudados: number; pagos_por_validar: number;
   cliente_id: number; cliente_nombre: string; instalacion_id: number; instalacion_codigo: string; instalacion_nombre: string | null; direccion: string;
-  tiene_siguiente: boolean;
+  tiene_siguiente: boolean; monto_pactado: number; periodos_pagados: number | null; periodos_totales: number | null;
 }
-interface Listado { suscripciones: FilaSuscripcion[]; total: number; pagina: number; por_pagina: number; conteo: Record<Vista, number> }
+interface Listado { suscripciones: FilaSuscripcion[]; total: number; pagina: number; por_pagina: number; conteo: Record<Vista, number>; resumen: { ingreso_mensual: number; cerradas_mes: number } }
 
-const VISTAS: [Vista, string][] = [['todas', 'Todas'], ['vigentes', 'Vigentes'], ['pendientes', 'Con pago pendiente'], ['terminadas', 'Terminadas']];
+const VISTAS: [Vista, string][] = [['vigentes', 'Vigentes'], ['por_vencer', 'Por vencer'], ['pendientes', 'Pago pendiente'], ['terminadas', 'Terminadas']];
 
 // "Al día", "Pago pendiente", "Pago por validar"
 export function situacionPago(s: { periodos_adeudados: number; pagos_por_validar: number }): [Tono, string] {
@@ -44,64 +44,52 @@ export function Quedan({ dias }: { dias: number }) {
 export default function Suscripciones() {
   const navegar = useNavigate();
   const [vista, setVista] = useState<Vista>('vigentes');
-  const [q, setQ] = useState('');
-  const [busqueda, setBusqueda] = useState('');
   const [pagina, setPagina] = useState(1);
-  useEffect(() => { const t = setTimeout(() => { setBusqueda(q.trim()); setPagina(1); }, 300); return () => clearTimeout(t); }, [q]);
   const params = new URLSearchParams({ vista, pagina: String(pagina) });
-  if (busqueda) params.set('q', busqueda);
   const { datos, error, cargando } = useDatos<Listado>(`/admin/suscripciones?${params}`);
   const paginas = datos ? Math.max(1, Math.ceil(datos.total / datos.por_pagina)) : 1;
 
   return (
     <>
-      <div className="encabezado">
-        <Titulo icono={RefreshCw} fuerte="Suscripciones" suave={datos ? `${datos.conteo.vigentes} ${datos.conteo.vigentes === 1 ? 'vigente' : 'vigentes'}` : undefined} />
-      </div>
-      <div className="filtros">
-        <div className="segmentos" role="tablist" aria-label="Suscripciones">
-          {VISTAS.map(([v, t]) => (
-            <button key={v} type="button" role="tab" aria-selected={vista === v} className={vista === v ? 'activo' : ''}
-              onClick={() => { setVista(v); setPagina(1); }}>
-              {t}{datos ? ` · ${datos.conteo[v]}` : ''}
-            </button>
-          ))}
-        </div>
-        <label className="buscador-icono">
-          <Search size={18} />
-          <input className="buscador" type="search" placeholder="Buscar cliente, RUT o instalación" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
+      <section className="kpis" aria-label="Resumen">
+        <div className="kpi"><span className="kpi-titulo">Vigentes</span><strong className="kpi-valor">{datos?.conteo.vigentes ?? '—'}</strong>{datos && <span className="suave">{pesos(datos.resumen.ingreso_mensual)} al mes</span>}</div>
+        <div className="kpi"><span className="kpi-titulo">Por vencer (30 días)</span><strong className="kpi-valor">{datos?.conteo.por_vencer ?? '—'}</strong></div>
+        <div className={`kpi ${datos?.conteo.pendientes ? 'mala' : ''}`}><span className="kpi-titulo">Pago pendiente</span><strong className="kpi-valor">{datos?.conteo.pendientes ?? '—'}</strong></div>
+        <div className="kpi"><span className="kpi-titulo">Cerradas este mes</span><strong className="kpi-valor">{datos?.resumen.cerradas_mes ?? '—'}</strong></div>
+      </section>
+      <p className="aviso-linea info"><Info size={18} aria-hidden="true" /> El cliente contrata y renueva su plan desde su portal. Aquí se revisa cómo va cada uno.</p>
+      <div className="chips" role="group" aria-label="Filtrar suscripciones">
+        {VISTAS.map(([v, t]) => (
+          <button key={v} type="button" aria-pressed={vista === v} className={`chip ${vista === v ? 'activo' : ''}`}
+            onClick={() => { setVista(v); setPagina(1); }}>{t}{datos ? ` · ${datos.conteo[v]}` : ''}</button>
+        ))}
       </div>
 
       <Aviso>{error}</Aviso>
-      {cargando && !datos ? <Cargando /> : datos && (datos.suscripciones.length === 0 ? <Vacio>No hay suscripciones que coincidan.</Vacio> : (
+      {cargando && !datos ? <Cargando /> : datos && (datos.suscripciones.length === 0 ? <Vacio>No hay suscripciones en este filtro.</Vacio> : (
         <div className="tabla">
           <table>
-            <thead><tr><th>Cliente · instalación</th><th>Plan</th>
-              {vista === 'todas' ? <><th>Vigencia</th><th>Estado</th></> : vista === 'terminadas' ? <><th>Duró</th><th>Cómo terminó</th></> : <><th>Vence</th><th>Pagado hasta</th><th>Pago</th></>}</tr></thead>
+            <thead><tr><th>Instalación</th><th>Plan</th>{vista === 'terminadas' ? <><th>Duró</th><th>Cómo terminó</th></> : <><th>Meses pagados</th><th>Vence</th><th>Estado</th></>}</tr></thead>
             <tbody>
               {datos.suscripciones.map((s) => {
                 const [tono, texto] = situacionPago(s);
+                const total = s.periodos_totales || 12;
                 return (
                   <tr key={s.id} className="clic" onClick={() => navegar(`/admin/suscripciones/${s.id}`)}>
-                    <td><strong>{s.cliente_nombre}</strong><small>{s.instalacion_nombre || s.direccion}</small></td>
-                    <td>{s.tipo_nombre.replace(/^Plan /, '')}</td>
-                    {vista === 'todas' ? (
-                      <>
-                        <td className="sin-corte">{fechaCorta(s.fecha_inicio)} → {fechaCorta(s.fecha_cierre ?? s.fecha_termino)}</td>
-                        <td>{s.estado === 'vigente' ? <Etiqueta tono={tono} punto>{tono === 'buena' ? 'Vigente · al día' : `Vigente · ${texto.toLowerCase()}`}</Etiqueta>
-                          : <Etiqueta tono={comoTermino(s)[0]}>{comoTermino(s)[1]}</Etiqueta>}</td>
-                      </>
-                    ) : vista === 'terminadas' ? (
+                    <td><strong>{s.instalacion_nombre || s.direccion}</strong><small>{s.cliente_nombre}</small></td>
+                    <td>{s.tipo_nombre.replace(/^Plan /, '')} · {pesos(s.monto_pactado)}</td>
+                    {vista === 'terminadas' ? (
                       <>
                         <td className="sin-corte">{fechaCorta(s.fecha_inicio)} → {fechaCorta(s.fecha_cierre ?? s.fecha_termino)}</td>
                         <td><Etiqueta tono={comoTermino(s)[0]}>{comoTermino(s)[1]}</Etiqueta></td>
                       </>
                     ) : (
                       <>
-                        <td className="sin-corte">{fechaCorta(s.fecha_termino)}<small><Quedan dias={s.dias_restantes} /></small></td>
-                        <td className="sin-corte">{s.pagado_hasta ? fechaCorta(s.pagado_hasta) : 'Sin pagos'}</td>
-                        <td><Etiqueta tono={tono}>{texto}</Etiqueta></td>
+                        <td><span className="meses"><span className="barra-meses"><i style={{ width: `${Math.min(100, ((s.periodos_pagados ?? 0) / total) * 100)}%` }} /></span>{s.periodos_pagados ?? 0} de {total}</span></td>
+                        <td className="sin-corte">{fechaCorta(s.fecha_termino)}</td>
+                        <td>{s.estado !== 'vigente' ? <Etiqueta tono={comoTermino(s)[0]}>{comoTermino(s)[1]}</Etiqueta>
+                          : tono === 'buena' && s.dias_restantes <= 30 ? <Etiqueta tono="alerta">{s.dias_restantes <= 0 ? 'Vence hoy' : `Vence en ${s.dias_restantes} ${s.dias_restantes === 1 ? 'día' : 'días'}`}</Etiqueta>
+                          : <Etiqueta tono={tono}>{texto}</Etiqueta>}</td>
                       </>
                     )}
                   </tr>
@@ -115,8 +103,8 @@ export default function Suscripciones() {
         <div className="paginacion">
           <span className="suave">Mostrando {datos.suscripciones.length} de {datos.total}</span>
           <div className="acciones">
-            <button type="button" className="boton secundario mini" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Anterior</button>
-            <button type="button" className="boton secundario mini" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Siguiente</button>
+            <button type="button" className="boton secundario chico" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Ver anteriores</button>
+            <button type="button" className="boton secundario chico" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Ver siguientes</button>
           </div>
         </div>
       )}

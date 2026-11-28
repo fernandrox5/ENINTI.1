@@ -82,7 +82,7 @@ export default function ClienteFicha() {
         </div>
         <div className="acciones">
           <button type="button" className="boton suave chico" onClick={() => setEditando(true)}>Editar datos</button>
-          <button type="button" className="boton primario chico" onClick={() => setGestion(true)}>Anotar contacto</button>
+          <button type="button" className="boton primario chico" onClick={() => setGestion(true)}>Anotar llamada</button>
         </div>
       </div>
       <Aviso tipo="ok">{aviso}</Aviso>
