@@ -152,7 +152,7 @@ export default function ClienteFicha() {
                     <td>{i.localidad || '—'}</td>
                     <td className="num">{i.potencia_kwp ? `${Number(i.potencia_kwp).toLocaleString('es-CL')} kWp` : '—'}</td>
                     <td><Etiqueta tono={tono} punto={tono !== 'neutra'}>{texto}</Etiqueta></td>
-                    <td><span className="boton secundario mini">Ver</span></td>
+                    <td className="num"><span className="accion-fila">Ver ›</span></td>
                   </tr>
                 );
               })}</tbody>

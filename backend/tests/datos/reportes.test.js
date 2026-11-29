@@ -85,3 +85,50 @@ describe('Reportes · Suscripciones nuevas y canceladas', () => {
     expect(rep.motivos.reduce((a, m) => a + m.n, 0)).toBe(rep.resumen.bajas);
   });
 });
+
+describe('Reportes · Tablero ejecutivo y Excel', () => {
+  let tab;
+  beforeAll(async () => {
+    const r = await t.como(ADMIN).get('/api/admin/reportes/tablero?periodo=mes');
+    expect(r.status).toBe(200);
+    tab = r.body;
+  });
+
+  it('CP-REP-08 · El tablero usa los mismos números mes a mes que el reporte detallado', () => {
+    expect(tab.meses).toHaveLength(12);
+    expect(tab.meses.at(-1).mes).toBe('2026-11');
+    for (const m of rep.meses) {
+      const x = tab.meses.find((y) => y.mes === m.mes);
+      expect([m.mes, x.esperado, x.cobrado, x.bajas]).toEqual([m.mes, m.esperado, m.cubierto, m.bajas]);
+    }
+    expect(tab.nombre).toBe('noviembre 2026');
+    expect(tab.comparado).toBe('octubre 2026');
+    expect(tab.kpis.cobrado).toMatchObject({ valor: mes('2026-11').cubierto, esperado: mes('2026-11').esperado, anterior: mes('2026-10').cubierto });
+    expect(tab.kpis.cancelaciones.valor).toBe(mes('2026-11').bajas);
+  });
+
+  it('CP-REP-09 · Trimestre y 12 meses suman sus meses; un periodo desconocido vuelve al mes', async () => {
+    const tri = (await t.como(ADMIN).get('/api/admin/reportes/tablero?periodo=trimestre')).body;
+    const suma = (k) => ['2026-09', '2026-10', '2026-11'].reduce((a, m) => a + mes(m)[k], 0);
+    expect(tri.kpis.cobrado.valor).toBe(suma('cubierto'));
+    expect(tri.kpis.cobrado.esperado).toBe(suma('esperado'));
+    expect(tri.comparado).toBe('junio 2026 a agosto 2026');
+    expect((await t.como(ADMIN).get('/api/admin/reportes/tablero?periodo=x')).body.periodo).toBe('mes');
+  });
+
+  it('CP-REP-10 · El Excel se descarga con la hoja Resumen y una hoja por tema', async () => {
+    const r = await t.como(ADMIN).get('/api/admin/reportes/excel?periodo=mes').buffer(true).parse((res, cb) => {
+      const partes = [];
+      res.on('data', (c) => partes.push(c));
+      res.on('end', () => cb(null, Buffer.concat(partes)));
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers['content-disposition']).toContain('Syntia_Reporte_Noviembre_2026.xlsx');
+    const ExcelJS = (await import('exceljs')).default;
+    const libro = new ExcelJS.Workbook();
+    await libro.xlsx.load(r.body);
+    expect(libro.worksheets.map((h) => h.name)).toEqual(['Resumen', 'Ingresos', 'Pagos', 'Clientes', 'Mantenciones', 'Equipos']);
+    expect(libro.getWorksheet('Resumen').getCell('A1').value).toBe('ENINTI · Resumen de noviembre 2026');
+    expect(libro.getWorksheet('Ingresos').rowCount).toBe(13); // encabezado + 12 meses
+  });
+});

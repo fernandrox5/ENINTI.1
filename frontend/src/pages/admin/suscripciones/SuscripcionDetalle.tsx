@@ -136,7 +136,7 @@ export default function SuscripcionDetalle() {
                     <span><strong>{fechaCorta(m.fecha_realizada ?? m.fecha_programada)}</strong>
                       <small className="suave">{TIPOS_MANTENCION[m.tipo]}{m.numero_en_plan ? ` ${m.numero_en_plan} del plan` : ''} · {m.tecnico ?? 'sin técnico'}</small></span>
                     <Etiqueta tono={ESTADO_MANTENCION[m.estado][0]}>{ESTADO_MANTENCION[m.estado][1]}</Etiqueta>
-                    <Link to={`/admin/mantenciones/${m.id}`} className="boton secundario mini">Ver</Link>
+                    <Link to={`/admin/mantenciones/${m.id}`} className="accion-fila">Ver ›</Link>
                   </li>
                 ))}
               </ul>

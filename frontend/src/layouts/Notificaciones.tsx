@@ -78,14 +78,14 @@ export default function Notificaciones() {
                 const nueva = esNueva(n);
                 return (
                   <li key={n.clave}>
-                    <button type="button" className={`notif ${nueva ? 'nueva' : ''}`} onClick={() => abrir(n)}>
+                    <button type="button" className={`notif ${nueva ? 'nueva' : ''}`} onClick={() => abrir(n)} aria-label={`${nueva ? 'Sin leer: ' : ''}${n.titulo}`}>
                       <i className={`notif-punto ${n.importante ? 'importante' : ''}`} aria-hidden="true" />
                       <span className="notif-texto">
                         <strong>{n.titulo}</strong>
                         {n.detalle && <span>{n.detalle}</span>}
                         <small>{haceCuanto(n.fecha)}</small>
                       </span>
-                      {nueva && <i className="notif-sin-leer" aria-label="Sin leer" />}
+                      <span className="notif-ver" aria-hidden="true">Ver ›</span>
                     </button>
                   </li>
                 );

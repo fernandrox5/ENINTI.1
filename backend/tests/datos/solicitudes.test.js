@@ -54,3 +54,23 @@ describe('CP-SOL · Pedido de cotización', () => {
     expect(n?.titulo).toMatch(/^Pide cotización: /);
   });
 });
+
+describe('CP-SOL · Filtros de la pantalla Solicitudes', () => {
+  it('CP-SOL-05 · Por atender, En curso y Cotizaciones no se repiten y suman las pendientes', async () => {
+    const r = await t.como(ADMIN).get('/api/admin/solicitudes?vista=por_atender');
+    expect(r.status).toBe(200);
+    const { conteo } = r.body;
+    expect(conteo.por_atender + conteo.en_curso + conteo.cotizaciones).toBe(conteo.pendientes);
+    expect(r.body.solicitudes).toHaveLength(conteo.por_atender);
+    const cot = (await t.como(ADMIN).get('/api/admin/solicitudes?vista=cotizaciones')).body.solicitudes;
+    expect(cot.every((s) => s.tipo === 'consulta')).toBe(true);
+    expect(cot).toHaveLength(conteo.cotizaciones);
+  });
+
+  it('CP-SOL-06 · El detalle trae la última visita y el equipo principal de la instalación', async () => {
+    const r = await t.como(ADMIN).get(`/api/admin/solicitudes/${solicitud}`);
+    expect(r.status).toBe(200);
+    expect(r.body.ultima_visita).toMatchObject({ fecha: '2026-11-20' });
+    expect(r.body).toHaveProperty('equipo');
+  });
+});

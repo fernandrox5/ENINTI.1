@@ -189,7 +189,7 @@ function Informe({ m, op, editable, cerrar, listo }: { m: Detalle; op: OpcionesM
       {m.comentario_cliente && <p className="nota-info"><span><strong>Comentario del cliente:</strong> {m.comentario_cliente}</span></p>}
       {m.documentos.length > 0 && (
         <ul className="lista-simple">{m.documentos.map((d) => (
-          <li key={d.id}><span><FileText size={16} /> {d.nombre}</span><button type="button" className="boton secundario mini" onClick={() => abrir(d.id)}>Ver</button></li>
+          <li key={d.id}><span><FileText size={16} /> {d.nombre}</span><button type="button" className="accion-fila" onClick={() => abrir(d.id)}>Ver ›</button></li>
         ))}</ul>
       )}
     </section>

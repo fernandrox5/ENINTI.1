@@ -100,8 +100,8 @@ function Planes() {
             <td>{p.vigentes}</td>
             <td><Etiqueta tono={p.activo ? 'buena' : 'neutra'}>{p.activo ? 'Activo' : 'Inactivo'}</Etiqueta></td>
             <td><div className="acciones sin-corte">
-              <button type="button" className="boton secundario mini" onClick={() => setEditar(p)}>Editar</button>
-              <button type="button" className="boton suave mini" onClick={() => activar(p)}>{p.activo ? 'Desactivar' : 'Activar'}</button>
+              <button type="button" className="accion-fila" onClick={() => setEditar(p)}>Editar ›</button>
+              <button type="button" className="accion-fila suave" onClick={() => activar(p)}>{p.activo ? 'Desactivar' : 'Activar'}</button>
             </div></td>
           </tr>
         ))}</tbody>
@@ -175,10 +175,10 @@ function Tecnicos() {
               <td><Etiqueta tono={ACCESO[t.acceso][0]}>{ACCESO[t.acceso][1]}</Etiqueta></td>
               <td><div className="acciones sin-corte">
                 {t.activo && t.email && t.acceso !== 'activo' && (
-                  <button type="button" className="boton primario mini" onClick={() => accion(`/admin/configuracion/tecnicos/${t.id}/acceso`, undefined, (r) => `Acceso enviado a ${r.correo}`)}><Send size={14} /> {t.acceso === 'invitado' ? 'Reenviar acceso' : 'Enviar acceso'}</button>
+                  <button type="button" className="accion-fila fuerte" onClick={() => accion(`/admin/configuracion/tecnicos/${t.id}/acceso`, undefined, (r) => `Acceso enviado a ${r.correo}`)}><Send size={14} /> {t.acceso === 'invitado' ? 'Reenviar acceso' : 'Enviar acceso'}</button>
                 )}
-                <button type="button" className="boton secundario mini" onClick={() => setEditar(t)}>Editar</button>
-                <button type="button" className="boton suave mini" onClick={() => accion(`/admin/configuracion/tecnicos/${t.id}/activo`, { activo: !t.activo }, () => (t.activo ? 'Técnico desactivado: ya no entra a su panel' : 'Técnico activado'))}>{t.activo ? 'Desactivar' : 'Activar'}</button>
+                <button type="button" className="accion-fila" onClick={() => setEditar(t)}>Editar ›</button>
+                <button type="button" className="accion-fila suave" onClick={() => accion(`/admin/configuracion/tecnicos/${t.id}/activo`, { activo: !t.activo }, () => (t.activo ? 'Técnico desactivado: ya no entra a su panel' : 'Técnico activado'))}>{t.activo ? 'Desactivar' : 'Activar'}</button>
               </div></td>
             </tr>
           ))}</tbody>
@@ -323,7 +323,7 @@ function Correos() {
                     </select>
                   </div>
                 )}</td>
-              <td><div className="acciones">{grupo.map((e) => <button key={e.rol} type="button" className="boton secundario mini" onClick={() => { setFalla(''); setVer(e); }}><Mail size={14} /> {e.para}</button>)}</div></td>
+              <td><div className="acciones">{grupo.map((e) => <button key={e.rol} type="button" className="accion-fila" onClick={() => { setFalla(''); setVer(e); }}><Mail size={14} /> {e.para}</button>)}</div></td>
             </tr>
           ))}</tbody>
         </table></div>

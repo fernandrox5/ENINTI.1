@@ -11,6 +11,8 @@
 import { Router } from 'express';
 import { pool } from '../../config/db.js';
 import { PERIODOS, plazoPago } from '../../services/cobros.js';
+import { datosTablero, MESES_PERIODO } from '../../services/tablero.js';
+import { excelReporte } from '../../services/excelReporte.js';
 
 const router = Router();
 
@@ -153,6 +155,21 @@ router.get('/', async (req, res) => {
     plan_base: plan.rows[0] ?? null,
     motivos: motivos.rows,
   });
+});
+
+// Tablero ejecutivo (pantalla Reportes): mes en curso, trimestre o 12 meses, comparado con el periodo anterior
+const periodoDe = (q) => (Object.hasOwn(MESES_PERIODO, q) ? q : 'mes');
+
+router.get('/tablero', async (req, res) => {
+  res.json(await datosTablero(periodoDe(req.query.periodo)));
+});
+
+// El mismo tablero en Excel, con una hoja por tema
+router.get('/excel', async (req, res) => {
+  const { buffer, nombre } = await excelReporte(periodoDe(req.query.periodo));
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="${nombre}"`);
+  res.send(Buffer.from(buffer));
 });
 
 export default router;

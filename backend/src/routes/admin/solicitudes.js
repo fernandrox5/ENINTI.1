@@ -28,21 +28,48 @@ const DESDE = `FROM solicitudes s
 // Emergencias primero, luego por prioridad y antigüedad
 const ORDEN = `(s.tipo = 'emergencia') DESC, array_position(ARRAY['critica','alta','media','baja']::text[], s.prioridad::text), s.created_at`;
 
-// Dos vistas: pendientes (nuevas y en proceso, emergencias primero) y atendidas (resueltas o cerradas)
+// Vistas de la lista (chips de la pantalla), sin repetir solicitudes entre ellas:
+//   por_atender  · abiertas sin respuesta ni visita agendada (mantenciones y emergencias)
+//   en_curso     · abiertas que ya tienen respuesta o visita
+//   cotizaciones · pedidos de cotización abiertos
+//   resueltas    · resueltas o cerradas
+//   pendientes   · todas las abiertas (vista anterior, se mantiene) · atendidas = resueltas
+const CON_AVANCE = `(s.respuesta IS NOT NULL OR EXISTS (SELECT 1 FROM mantenciones m WHERE m.solicitud_id = s.id AND m.estado <> 'cancelada'))`;
+const ABIERTA = "s.estado IN ('nueva', 'en_proceso')";
+const VISTAS = {
+  por_atender: `${ABIERTA} AND s.tipo <> 'consulta' AND NOT ${CON_AVANCE}`,
+  en_curso: `${ABIERTA} AND s.tipo <> 'consulta' AND ${CON_AVANCE}`,
+  cotizaciones: `${ABIERTA} AND s.tipo = 'consulta'`,
+  resueltas: "s.estado IN ('resuelta', 'cerrada')",
+  pendientes: ABIERTA,
+};
+
 router.get('/', async (req, res) => {
-  const atendidas = req.query.vista === 'atendidas';
+  const vista = req.query.vista === 'atendidas' ? 'resueltas' : Object.hasOwn(VISTAS, req.query.vista) ? req.query.vista : 'pendientes';
   const { rows } = await pool.query(
-    `SELECT ${COLUMNAS} ${DESDE} WHERE s.estado IN (${atendidas ? "'resuelta', 'cerrada'" : "'nueva', 'en_proceso'"})
-     ORDER BY ${atendidas ? 's.updated_at DESC' : ORDEN} LIMIT 100`);
+    `SELECT ${COLUMNAS} ${DESDE} WHERE ${VISTAS[vista]}
+     ORDER BY ${vista === 'resueltas' ? 's.updated_at DESC' : ORDEN} LIMIT 100`);
   const { rows: [conteo] } = await pool.query(
-    `SELECT count(*) FILTER (WHERE estado IN ('nueva', 'en_proceso'))::int AS pendientes,
-            count(*) FILTER (WHERE estado IN ('nueva', 'en_proceso') AND tipo = 'emergencia')::int AS emergencias
-     FROM solicitudes`);
+    `SELECT count(*) FILTER (WHERE ${ABIERTA})::int AS pendientes,
+            count(*) FILTER (WHERE ${ABIERTA} AND s.tipo = 'emergencia')::int AS emergencias,
+            count(*) FILTER (WHERE ${VISTAS.por_atender})::int AS por_atender,
+            count(*) FILTER (WHERE ${VISTAS.en_curso})::int AS en_curso,
+            count(*) FILTER (WHERE ${VISTAS.cotizaciones})::int AS cotizaciones
+     FROM solicitudes s`);
   res.json({ solicitudes: rows, conteo });
 });
 
+// Detalle con lo que hay que saber para atenderla: plan, última visita y el equipo principal
 router.get('/:id', async (req, res) => {
-  const { rows: [s] } = await pool.query(`SELECT ${COLUMNAS} ${DESDE} WHERE s.id = $1`, [req.params.id]);
+  const { rows: [s] } = await pool.query(
+    `SELECT ${COLUMNAS},
+       (SELECT row_to_json(x) FROM (SELECT m.fecha_realizada AS fecha, t.nombre AS tecnico FROM mantenciones m
+          LEFT JOIN tecnicos t ON t.id = m.tecnico_id
+          WHERE m.instalacion_id = s.instalacion_id AND m.estado = 'realizada' ORDER BY m.fecha_realizada DESC, m.id DESC LIMIT 1) x) AS ultima_visita,
+       (SELECT row_to_json(x) FROM (SELECT e.tipo, e.cantidad, e.marca, e.modelo, e.potencia_unitaria_w, e.capacidad_kwh, e.fecha_instalacion FROM equipos e
+          WHERE e.instalacion_id = s.instalacion_id AND e.activo
+          ORDER BY array_position(ARRAY['inversor','bateria','panel','medidor','estructura','otro']::text[], e.tipo::text), e.id LIMIT 1) x) AS equipo
+     ${DESDE} WHERE s.id = $1`, [req.params.id]);
   if (!s) throw new ErrorHttp(404, 'Solicitud no encontrada');
   res.json(s);
 });

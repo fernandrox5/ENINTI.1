@@ -1,361 +1,358 @@
-// T-35 · Reportes: tablero del negocio con conclusiones en frases simples y gráficos
-// (pagado vs. esperado, planes nuevos y cancelados, medios de pago, cobros con tarjeta,
-// opinión de los clientes, mantenciones, técnicos, instalaciones sin suscripción y motivos de cancelación).
-import { useState, type MouseEvent, type ReactNode } from 'react';
+// Reportes · tablero ejecutivo (maqueta "Opción A"): indicadores con su tendencia de 12 meses, ingresos
+// cobrado vs esperado, meta de cobro, medios de pago, hallazgos, visitas por técnico e ingreso en riesgo.
+// Cada bloque tiene un "?" que explica de dónde sale el dato. El Excel trae los mismos números.
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, CreditCard, Lightbulb, Tag, Wrench, Zap } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useDatos } from '../../../useDatos';
-import { Ayuda, Aviso, Cargando, Titulo, Vacio } from '../../../componentes';
-import { MEDIOS, fechaCorta, iniciales, listaY, mediosMasUsados, pesos } from '../../../formato';
-import { whatsapp } from '../../../contacto';
+import { descargar } from '../../../api';
+import { Aviso, Ayuda, Cargando } from '../../../componentes';
+import { MEDIOS, pesos } from '../../../formato';
 
-interface Mes { mes: string; esperado: number; cubierto: number; falto: number; en_plazo: number; pagado: number; altas: number; bajas: number; sin_empezar: number; a_tiempo: number; tarde: number }
-interface Datos {
-  periodo: string; desde: string; meses: Mes[];
-  resumen: { ingreso_mensual: number; ingreso_inicio: number; activos: number; esperado: number; cubierto: number; falto: number; en_plazo: number; pagado: number; altas: number; bajas: number; sin_empezar: number; plazo: number; retencion: number | null; nota: number | null; opiniones: number };
+type Periodo = 'mes' | 'trimestre' | 'anio';
+interface Mes { mes: string; etiqueta: string; esperado: number; cobrado: number; ingreso_mensual: number; clientes: number; bajas: number; nota: number | null; opiniones: number }
+interface Tablero {
+  periodo: Periodo; hoy: string; desde: string; nombre: string; comparado: string;
+  kpis: {
+    ingreso_mensual: { valor: number; anterior: number };
+    cobrado: { valor: number; esperado: number; anterior: number };
+    clientes: { valor: number; anterior: number };
+    cancelaciones: { valor: number; activos_inicio: number; anterior: number };
+    nota: { valor: number | null; opiniones: number; anterior: number | null };
+  };
+  meses: Mes[];
   medios: { medio: string; n: number; monto: number }[];
-  tarjeta: Partial<Record<'primer' | 'reintento' | 'en_proceso' | 'fallido', number>>;
-  calificaciones: { nota: number; n: number }[];
-  tecnicos: { id: number; nombre: string; visitas: number; tarde: number; sin_informe: number; nota: number | null }[];
-  emergencias: { n: number; horas: number | null };
-  sin_plan: { instalacion_id: number; instalacion: string; cliente_id: number; cliente: string; telefono: string | null; situacion: string; motivo: string | null; ultima_fecha_fin: string | null; potencia_kwp: string | null }[];
-  plan_base: { nombre: string; mensual: number } | null;
-  motivos: { motivo: string; n: number }[];
+  tecnicos: { nombre: string; visitas: number; a_tiempo: number; nota: number | null }[];
+  riesgo: { cliente: string; instalacion: string; tipo: 'pago' | 'vence'; monto: number; motivo: string }[];
+  hallazgos: { vigentes: number; sin_tarjeta: number; equipos: { tipo: string; n: number }[]; sin_plan: number; plan_mensual: number | null };
 }
 
-// Colores de las maquetas: amarillo (principal), café (secundario), verde agua; beige para lo esperado
-const S1 = '#E0A800', S2 = '#7A5200', S3 = '#1f9677', FANTASMA = '#E4DCC4', REJILLA = '#EEF1F3', TINTA = '#66727C';
-const MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-const etiquetaMes = (m: string) => MES_CORTO[Number(m.slice(5, 7)) - 1];
-const mesLargo = (m: string) => `${etiquetaMes(m)} ${m.slice(0, 4)}`;
-const PERIODOS = [['6', 'Últimos 6 meses'], ['12', 'Últimos 12 meses'], ['todo', 'Desde el inicio']] as const;
-const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+// Paleta validada de los gráficos: ámbar (principal), azul y verde agua; gris punteado para lo esperado
+const AMBAR = '#C98500', AZUL = '#2a78d6', AGUA = '#1baf7a', GRIS = '#7D8790', ROJO = '#B3261E', AMARILLO = '#E0A800';
+const COLORES_MEDIO = [AMBAR, AZUL, AGUA, GRIS];
+const EQUIPOS: Record<string, [string, string]> = { panel: ['panel', 'paneles'], inversor: ['inversor', 'inversores'], bateria: ['batería', 'baterías'], estructura: ['estructura', 'estructuras'], medidor: ['medidor', 'medidores'], otro: ['otro equipo', 'otros equipos'] };
+const MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const coma = (n: number, d = 1) => n.toFixed(d).replace('.', ',');
+const sinAnio = (t: string) => t.replace(/ \d{4}/g, '');
 
-// Tooltip que sigue al mouse
-type Tip = { x: number; y: number; contenido: ReactNode } | null;
-type Mostrar = (e: MouseEvent, contenido: ReactNode) => void;
+// Montos cortos para ejes: $0, $60 mil, $1,2 M
+const corto = (v: number) => (v >= 1_000_000 ? `$${coma(v / 1_000_000).replace(',0', '')} M` : v >= 1000 ? `$${Math.round(v / 1000)} mil` : `$${v}`);
+// Máximo "redondo" del eje para 3 tramos
+function techo(max: number) {
+  if (max <= 0) return 3000;
+  const bruto = max / 3, base = 10 ** Math.floor(Math.log10(bruto));
+  const paso = [1, 2, 2.5, 3, 5, 10].map((m) => m * base).find((p) => p >= bruto) ?? 10 * base;
+  return paso * 3;
+}
 
 export default function Reportes() {
-  const [periodo, setPeriodo] = useState('6');
-  const { datos: d, error, cargando } = useDatos<Datos>(`/admin/reportes?periodo=${periodo}`);
-  const [tip, setTip] = useState<Tip>(null);
-  const mostrar: Mostrar = (e, contenido) => setTip({ x: e.clientX, y: e.clientY, contenido });
-  const ocultar = () => setTip(null);
+  const [periodo, setPeriodo] = useState<Periodo>('mes');
+  const { datos: d, error, cargando } = useDatos<Tablero>(`/admin/reportes/tablero?periodo=${periodo}`);
+  const [bajando, setBajando] = useState(false);
+  const [falloExcel, setFalloExcel] = useState('');
+  const hoy = new Date();
+  const mesActual = `${mayuscula(MES_LARGO[hoy.getMonth()])} ${hoy.getFullYear()}`;
+
+  const excel = async () => {
+    if (!d) return;
+    setBajando(true);
+    setFalloExcel('');
+    const nombre = `Syntia_Reporte_${d.nombre.split(' ').map((p) => (p === 'a' ? p : mayuscula(p))).join('_')}.xlsx`;
+    try { await descargar(`/admin/reportes/excel?periodo=${periodo}`, nombre); } catch (e) { setFalloExcel((e as Error).message); } finally { setBajando(false); }
+  };
+
+  return (
+    <div className="reporte">
+      <div className="barra-acciones">
+        <div className="chips" role="group" aria-label="Periodo">
+          {([['mes', mesActual], ['trimestre', 'Trimestre'], ['anio', '12 meses']] as [Periodo, string][]).map(([v, t]) => (
+            <button key={v} type="button" className={`chip ${periodo === v ? 'activo' : ''}`} aria-pressed={periodo === v} onClick={() => setPeriodo(v)}>{t}</button>
+          ))}
+          {d && <span className="suave reporte-comparado">Comparado con {d.comparado}</span>}
+        </div>
+        <button type="button" className="boton primario chico" onClick={excel} disabled={!d || bajando}>
+          <Download size={18} aria-hidden="true" />{bajando ? 'Preparando…' : 'Descargar Excel'}
+        </button>
+      </div>
+      <Aviso>{falloExcel}</Aviso>
+      {cargando && !d ? <Cargando /> : !d ? <Aviso>{error}</Aviso> : <Contenido d={d} />}
+    </div>
+  );
+}
+
+function Contenido({ d }: { d: Tablero }) {
+  const mes = d.periodo === 'mes';
+  const enPeriodo = mes ? 'en el mes' : 'en el periodo';
+  const comparado = mes ? sinAnio(d.comparado) : 'el periodo anterior';
+  const k = d.kpis;
+  const pct = k.cobrado.esperado ? Math.round((k.cobrado.valor / k.cobrado.esperado) * 100) : null;
+
+  const variacion = (valor: number, anterior: number) => {
+    if (valor === anterior) return { texto: `Igual que ${comparado}`, clase: 'igual' };
+    const sube = valor > anterior;
+    const cambio = anterior ? `${Math.abs(Math.round(((valor - anterior) / anterior) * 100))}%` : pesos(Math.abs(valor - anterior));
+    return { texto: `${sube ? '▲' : '▼'} ${cambio} vs ${comparado}`, clase: sube ? 'sube' : 'baja' };
+  };
+  const nuevos = k.clientes.valor - k.clientes.anterior;
+  const tasa = k.cancelaciones.activos_inicio ? (k.cancelaciones.valor / k.cancelaciones.activos_inicio) * 100 : null;
+  const difNota = k.nota.valor !== null && k.nota.anterior !== null ? k.nota.valor - k.nota.anterior : null;
+  const opiniones = `${k.nota.opiniones} ${k.nota.opiniones === 1 ? 'opinión' : 'opiniones'}`;
+
+  const kpis = [
+    { titulo: 'Ingreso mensual', valor: pesos(k.ingreso_mensual.valor), ...variacion(k.ingreso_mensual.valor, k.ingreso_mensual.anterior),
+      serie: d.meses.map((m) => m.ingreso_mensual),
+      ayuda: 'Suma del valor mensual de todos los planes vigentes al último día del mes (o a hoy, si el mes no ha terminado). Sale de Suscripciones.' },
+    { titulo: mes ? 'Cobrado del mes' : 'Cobrado', valor: pesos(k.cobrado.valor),
+      texto: pct === null ? 'Sin cobros que tocaran' : pct >= 100 ? `✓ ${pct}% de lo esperado` : `▼ ${pct}% de lo esperado`,
+      clase: pct === null ? 'igual' : pct >= 100 ? 'sube' : 'baja', serie: d.meses.map((m) => m.cobrado),
+      ayuda: `Lo pagado de los cobros que tocaban ${enPeriodo}: tarjeta, transferencia y efectivo. No cuenta pagos anulados ni rechazados. Sale de Pagos.` },
+    { titulo: 'Clientes con plan', valor: String(k.clientes.valor),
+      texto: nuevos === 0 ? `Igual que ${comparado}` : nuevos > 0 ? `▲ ${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : `▼ ${-nuevos} menos`,
+      clase: nuevos === 0 ? 'igual' : nuevos > 0 ? 'sube' : 'baja', serie: d.meses.map((m) => m.clientes),
+      ayuda: 'Clientes con al menos un plan vigente al último día del mes (o a hoy). Sale de Clientes y Suscripciones.' },
+    { titulo: 'Cancelaciones', valor: String(k.cancelaciones.valor),
+      texto: k.cancelaciones.valor === 0 ? `Ninguna ${enPeriodo}` : tasa === null ? `Sin planes al inicio` : `${coma(tasa)}% de los planes`, clase: 'igual',
+      serie: d.meses.map((m) => m.bajas),
+      ayuda: `Planes cerrados ${enPeriodo} (por el cliente o por falta de pago). El porcentaje es sobre los planes vigentes al inicio ${mes ? 'del mes' : 'del periodo'}.` },
+    { titulo: 'Nota de visitas', valor: k.nota.valor === null ? '—' : coma(k.nota.valor),
+      texto: k.nota.valor === null ? 'Sin opiniones aún' : difNota === null || Math.abs(difNota) < 0.05 ? opiniones : `${difNota > 0 ? '▲' : '▼'} ${coma(Math.abs(difNota))} · ${opiniones}`,
+      clase: difNota === null || Math.abs(difNota) < 0.05 ? 'igual' : difNota > 0 ? 'sube' : 'baja', serie: d.meses.map((m) => m.nota ?? 0),
+      ayuda: `Promedio de las notas (1 a 5) que dieron los clientes a las visitas realizadas ${enPeriodo}. Sale de Mantenciones.` },
+  ];
 
   return (
     <>
-      <Titulo icono={BarChart3} fuerte="Reportes" suave="Cómo va el negocio de mantenciones" />
-      <div className="filtros-reporte">
-        <div className="segmentos" role="group" aria-label="Periodo">
-          {PERIODOS.map(([v, t]) => <button key={v} type="button" className={periodo === v ? 'activo' : ''} onClick={() => setPeriodo(v)}>{t}</button>)}
+      <section className="reporte-kpis" aria-label="Indicadores">
+        {kpis.map((x) => (
+          <div key={x.titulo} className="reporte-kpi">
+            <span className="reporte-titulo"><span className="lab">{x.titulo}</span><Ayuda texto={x.ayuda} /></span>
+            <div className="reporte-kpi-valor"><strong>{x.valor}</strong><Tendencia serie={x.serie} titulo={x.titulo} /></div>
+            <span className={`reporte-delta ${x.clase}`}>{x.texto}</span>
+          </div>
+        ))}
+      </section>
+
+      <div className="reporte-fila1">
+        <Ingresos meses={d.meses} />
+        <div className="reporte-columna">
+          <MetaCobro valor={k.cobrado.valor} esperado={k.cobrado.esperado} mes={mes} />
+          <ComoPagan medios={d.medios} enPeriodo={enPeriodo} />
         </div>
-        {d && <span className="suave">Desde {fechaCorta(d.desde)}</span>}
       </div>
-      {cargando && !d ? <Cargando /> : !d ? <Aviso>{error}</Aviso> : (
-        <div className="reportes" onMouseLeave={ocultar}>
-          <Hallazgos d={d} />
-          <Resumen d={d} />
-          <div className="rep-g2">
-            <Caja titulo="Pagado vs. esperado" sub="Lo que se pagó de cada mes y lo que debía pagarse"
-              pie={<Datos2 d={d} />}><GrafIngresos meses={d.meses} mostrar={mostrar} ocultar={ocultar} /></Caja>
-            <Caja titulo="Suscripciones nuevas y canceladas" sub={`Hoy hay ${d.resumen.activos} ${d.resumen.activos === 1 ? 'suscripción activa' : 'suscripciones activas'}`}>
-              <GrafAltasBajas meses={d.meses} mostrar={mostrar} ocultar={ocultar} />
-              {d.resumen.sin_empezar > 0 && <small className="suave">Además, {d.resumen.sin_empezar} {d.resumen.sin_empezar === 1 ? 'contrató y no pagó el primer mes, así que no empezó' : 'contrataron y no pagaron el primer mes, así que no empezaron'}. No se cuentan como nuevas ni canceladas.</small>}</Caja>
-          </div>
-          <div className="rep-g3">
-            <MediosPago d={d} mostrar={mostrar} ocultar={ocultar} />
-            <CobrosTarjeta d={d} mostrar={mostrar} ocultar={ocultar} />
-            <Opinion d={d} mostrar={mostrar} ocultar={ocultar} />
-          </div>
-          <div className="rep-g2">
-            <Caja titulo="Mantenciones" sub={resumenMantenciones(d.meses)}><GrafMantenciones meses={d.meses} mostrar={mostrar} ocultar={ocultar} /></Caja>
-            <Tecnicos d={d} />
-          </div>
-          <div className="rep-g2">
-            <SinPlan d={d} />
-            <Caja titulo="Por qué cancelan" sub={d.motivos.length ? `${d.resumen.bajas} ${d.resumen.bajas === 1 ? 'cancelación' : 'cancelaciones'} en el periodo` : 'Sin cancelaciones en el periodo'}>
-              {d.motivos.length
-                ? <HBarras filas={d.motivos.map((m) => ({ t: m.motivo, n: m.n }))} color={S2} total={d.motivos.reduce((a, m) => a + m.n, 0)} mostrar={mostrar} ocultar={ocultar} />
-                : <p className="suave">Ninguna suscripción se cerró en este periodo.</p>}
-            </Caja>
-          </div>
-        </div>
-      )}
-      {tip && <div className="tip-grafico" style={{ left: Math.min(tip.x + 14, window.innerWidth - 250), top: tip.y + 14 }}>{tip.contenido}</div>}
+
+      <div className="reporte-fila2">
+        <Hallazgos h={d.hallazgos} />
+        <Tecnicos tecnicos={d.tecnicos} enPeriodo={enPeriodo} />
+        <Riesgo riesgo={d.riesgo} />
+      </div>
     </>
   );
 }
 
-function Caja({ titulo, sub, children, pie }: { titulo: string; sub?: string; children: ReactNode; pie?: ReactNode }) {
+function Titulo({ texto, ayuda, sub }: { texto: string; ayuda: string; sub?: string }) {
   return (
-    <section className="tarjeta rep-caja">
-      <header><h2>{titulo}</h2>{sub && <small className="suave">{sub}</small>}</header>
-      {children}
-      {pie}
+    <div className="reporte-cab">
+      <h2 className="reporte-titulo">{texto} <Ayuda texto={ayuda} /></h2>
+      {sub && <p className="suave">{sub}</p>}
+    </div>
+  );
+}
+
+// Tendencia de 12 meses de un indicador (línea con área)
+function Tendencia({ serie, titulo }: { serie: number[]; titulo: string }) {
+  const min = Math.min(...serie), max = Math.max(...serie), r = max - min || 1;
+  const sx = (i: number) => 2 + i * (92 / Math.max(serie.length - 1, 1));
+  const sy = (v: number) => (max === min ? 16 : 28 - ((v - min) / r) * 24);
+  const linea = serie.map((v, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)} ${sy(v).toFixed(1)}`).join(' ');
+  const u = serie.length - 1;
+  return (
+    <svg width="96" height="32" viewBox="0 0 96 32" role="img" aria-label={`${titulo}: tendencia de 12 meses`} className="reporte-spark">
+      <path d={`${linea} L94 30 L2 30 Z`} fill={AMBAR} fillOpacity="0.12" />
+      <path d={linea} fill="none" stroke={AMBAR} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={sx(u)} cy={sy(serie[u])} r="3" fill={AMBAR} stroke="#fff" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+// Ingresos por mes: cobrado (línea con área) frente a esperado (punteada), con detalle del mes al pasar el puntero
+function Ingresos({ meses }: { meses: Mes[] }) {
+  const [sel, setSel] = useState(meses.length - 1);
+  const tope = techo(Math.max(...meses.map((m) => Math.max(m.esperado, m.cobrado))));
+  const X = (i: number) => 72 + i * (576 / Math.max(meses.length - 1, 1));
+  const Y = (v: number) => 226 - (v / tope) * 210;
+  const linea = (k: 'esperado' | 'cobrado') => meses.map((m, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(m[k]).toFixed(1)}`).join(' ');
+  const m = meses[sel];
+  const pctMes = m.esperado ? Math.round((m.cobrado / m.esperado) * 100) : null;
+  // El globo va al lado contrario del mes elegido para no tapar la línea
+  const gx = X(sel) > 400 ? X(sel) - 196 : X(sel) + 20;
+  const paso = 576 / Math.max(meses.length - 1, 1);
+  const primero = meses[0], ultimo = meses[meses.length - 1];
+  return (
+    <section className="tarjeta reporte-tarjeta reporte-ingresos">
+      <div className="reporte-cab reporte-cab-fila">
+        <div>
+          <h2 className="reporte-titulo">Ingresos por mes <Ayuda texto="Esperado: lo que debían pagar los planes vigentes cada mes. Cobrado: lo que se pagó de esos meses. Sale de Suscripciones y Pagos." /></h2>
+          <p className="suave">Lo cobrado frente a lo que debía entrar · últimos 12 meses</p>
+        </div>
+        <span className="reporte-leyendas">
+          <span className="reporte-ley"><svg width="18" height="8" aria-hidden="true"><line x1="0" y1="4" x2="18" y2="4" stroke={AMBAR} strokeWidth="2.5" /></svg>Cobrado</span>
+          <span className="reporte-ley"><svg width="18" height="8" aria-hidden="true"><line x1="0" y1="4" x2="18" y2="4" stroke={GRIS} strokeWidth="2" strokeDasharray="4 3" /></svg>Esperado</span>
+        </span>
+      </div>
+      <svg viewBox="0 0 680 270" className="reporte-grafico" role="img" onMouseLeave={() => setSel(meses.length - 1)}
+        aria-label={`Ingresos de ${primero.etiqueta} ${primero.mes.slice(0, 4)} a ${ultimo.etiqueta} ${ultimo.mes.slice(0, 4)}: en el último mes se cobró ${pesos(ultimo.cobrado)} de ${pesos(ultimo.esperado)} esperados`}>
+        <defs><linearGradient id="relleno-cobrado" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={AMBAR} stopOpacity="0.22" /><stop offset="1" stopColor={AMBAR} stopOpacity="0" /></linearGradient></defs>
+        {[0, 1, 2, 3].map((i) => {
+          const v = (tope / 3) * i;
+          return <g key={i}><line x1="56" y1={Y(v)} x2="664" y2={Y(v)} stroke="#EEF1F3" /><text x="48" y={Y(v) + 3} className="reporte-eje" textAnchor="end">{v === 0 ? '$0' : corto(v)}</text></g>;
+        })}
+        <path d={`${linea('cobrado')} L${X(meses.length - 1)} 226 L${X(0)} 226 Z`} fill="url(#relleno-cobrado)" />
+        <path d={linea('esperado')} fill="none" stroke={GRIS} strokeWidth="2" strokeDasharray="5 4" />
+        <path d={linea('cobrado')} fill="none" stroke={AMBAR} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        {meses.map((x, i) => <text key={x.mes} x={X(i)} y="248" className="reporte-eje" textAnchor="middle" fontWeight={i === sel ? 600 : 400}>{x.etiqueta}</text>)}
+        <line x1={X(sel)} y1="16" x2={X(sel)} y2="226" stroke="#1E1E1E" strokeOpacity="0.25" strokeDasharray="3 3" />
+        <circle cx={X(sel)} cy={Y(m.esperado)} r="4" fill="#fff" stroke={GRIS} strokeWidth="2" />
+        <circle cx={X(sel)} cy={Y(m.cobrado)} r="5" fill={AMBAR} stroke="#fff" strokeWidth="2" />
+        <g transform={`translate(${gx} 24)`} pointerEvents="none">
+          <rect width="176" height="70" rx="10" fill="#1E1E1E" />
+          <text x="12" y="20" className="reporte-globo" fill="#C9CED2" fontSize="11">{mayuscula(MES_LARGO[Number(m.mes.slice(5, 7)) - 1])} {m.mes.slice(0, 4)}</text>
+          <text x="12" y="40" className="reporte-globo" fill="#fff" fontSize="12">Cobrado  {pesos(m.cobrado)}</text>
+          <text x="12" y="58" className="reporte-globo" fill="#fff" fontSize="12">Esperado {pesos(m.esperado)}{pctMes !== null ? ` · ${pctMes}%` : ''}</text>
+        </g>
+        {meses.map((x, i) => (
+          <rect key={x.mes} x={X(i) - paso / 2} y="10" width={paso} height="245" fill="transparent" onMouseEnter={() => setSel(i)} onClick={() => setSel(i)}>
+            <title>{`${x.etiqueta}: cobrado ${pesos(x.cobrado)} · esperado ${pesos(x.esperado)}`}</title>
+          </rect>
+        ))}
+      </svg>
     </section>
   );
 }
 
-// ---------- Conclusiones ----------
-function Hallazgos({ d }: { d: Datos }) {
-  const lista: { icono: ReactNode; titulo: string; texto: string }[] = [];
-  const n = d.sin_plan.length;
-  if (n > 0 && d.plan_base) {
-    const extra = n * d.plan_base.mensual;
-    lista.push({ icono: <Tag size={18} />, titulo: `Puedes ganar ${pesos(extra)} más al mes`,
-      texto: `${n} ${n === 1 ? 'instalación no tiene' : 'instalaciones no tienen'} plan. Si contratan el ${d.plan_base.nombre}, el ingreso mensual pasa de ${pesos(d.resumen.ingreso_mensual)} a ${pesos(d.resumen.ingreso_mensual + extra)}.` });
-  }
-  const faltante = d.resumen.falto;
-  if (faltante > 0) lista.push({ icono: <CreditCard size={18} />, titulo: `Quedaron ${pesos(faltante)} sin pagar`, texto: `Se pagó el ${pct(d.resumen.cubierto, d.resumen.esperado)} % de lo esperado en el periodo. Lo que pasó el plazo de ${d.resumen.plazo} días sin pagar se cierra solo por falta de pago.` });
-  const t = d.tarjeta, totalT = (t.primer ?? 0) + (t.reintento ?? 0) + (t.fallido ?? 0);
-  if (totalT > 0) lista.push({ icono: <CreditCard size={18} />, titulo: 'Cobros con tarjeta', texto: `${t.primer ?? 0} de cada ${totalT} cobros salen al primer intento.` });
-  else {
-    // Si hay empate, se nombran todos los medios empatados (no uno al azar)
-    const top = mediosMasUsados(d.medios);
-    if (top.length) lista.push({ icono: <CreditCard size={18} />, titulo: top.length > 1 ? `Los medios más usados son ${listaY(top)}` : `El medio más usado es ${top[0]}`, texto: 'Invitar a los clientes a inscribir su tarjeta evita esperar sus pagos cada mes.' });
-  }
-  const atrasado = [...d.tecnicos].sort((a, b) => (b.tarde + b.sin_informe) - (a.tarde + a.sin_informe))[0];
-  if (atrasado && atrasado.tarde + atrasado.sin_informe > 0) {
-    const partes = [atrasado.sin_informe ? `${atrasado.sin_informe} ${atrasado.sin_informe === 1 ? 'visita pasada sin informe' : 'visitas pasadas sin informe'}` : '', atrasado.tarde ? `${atrasado.tarde} cerrada${atrasado.tarde === 1 ? '' : 's'} tarde` : ''].filter(Boolean);
-    lista.push({ icono: <Wrench size={18} />, titulo: `${atrasado.nombre} tiene visitas atrasadas`, texto: `${partes.join(' y ')}.` });
-  }
-  if (!lista.length) return null;
+// Avance hacia cobrar el 100% de lo esperado
+function MetaCobro({ valor, esperado, mes }: { valor: number; esperado: number; mes: boolean }) {
+  const pct = esperado ? Math.round((valor / esperado) * 100) : null;
+  const falta = Math.max(esperado - valor, 0);
   return (
-    <div className="hallazgos">
-      <h2 className="subtitulo"><Lightbulb size={15} /> Lo que dicen los números</h2>
-      <div className="rep-g3">{lista.slice(0, 3).map((h) => (
-        <div key={h.titulo} className="hallazgo"><span className="hallazgo-icono">{h.icono}</span><div><strong>{h.titulo}</strong><small>{h.texto}</small></div></div>
-      ))}</div>
-    </div>
+    <section className="tarjeta reporte-tarjeta">
+      <Titulo texto={mes ? 'Meta de cobro del mes' : 'Meta de cobro del periodo'}
+        ayuda={`Lo cobrado ${mes ? 'en el mes' : 'en el periodo'} dividido por lo esperado. La meta es cobrar el 100%.`} />
+      <div className="reporte-meta-cifra"><strong>{pct === null ? '—' : `${pct}%`}</strong><span className="suave">{pesos(valor)} de {pesos(esperado)}</span></div>
+      <div className="reporte-meta" role="img" aria-label={pct === null ? 'Sin cobros esperados' : `${pct} por ciento de la meta`}>
+        <span style={{ width: `${Math.min(pct ?? 0, 100)}%` }} />
+        <i />
+      </div>
+      <div className="reporte-meta-pie suave"><span>{pct === null ? 'Sin cobros que tocaran' : falta ? `Falta ${pesos(falta)}` : 'Meta cumplida'}</span><span>Meta 100%</span></div>
+    </section>
   );
 }
 
-function Resumen({ d }: { d: Datos }) {
-  const r = d.resumen, dif = r.ingreso_mensual - r.ingreso_inicio;
+// Medios de pago: anillo con su leyenda
+function ComoPagan({ medios, enPeriodo }: { medios: Tablero['medios']; enPeriodo: string }) {
+  const principales = medios.slice(0, 3);
+  const resto = medios.slice(3);
+  const filas = resto.length ? [...principales, { medio: 'otros', n: resto.reduce((a, m) => a + m.n, 0), monto: 0 }] : principales;
+  const total = filas.reduce((a, m) => a + m.n, 0);
+  const C = 2 * Math.PI * 46, separacion = filas.length > 1 ? 2 : 0;
+  let acumulado = 0;
   return (
-    <div className="rep-g4">
-      <div className="kpi rep-kpi"><span className="kpi-titulo">Ingreso mensual fijo<Ayuda texto="Lo que suman al mes las suscripciones vigentes hoy. Abajo: cuánto cambió desde el inicio del periodo." /></span><span className="kpi-valor">{pesos(r.ingreso_mensual)}</span>
-        <small className={dif > 0 ? 'texto-bueno' : 'suave'}>{dif === 0 ? 'Igual que al inicio del periodo' : `${dif > 0 ? '▲' : '▼'} ${pesos(Math.abs(dif))} desde ${etiquetaMes(d.meses[0].mes).toLowerCase()}`}</small></div>
-      <div className="kpi rep-kpi"><span className="kpi-titulo">Pagado en el periodo<Ayuda texto="Pagos recibidos por los meses del periodo. Abajo: de los cobros que tocaban en el periodo (cada suscripción en su fecha de pago), el porcentaje que se pagó. Los que siguen dentro del plazo no cuentan como impagos." /></span><span className="kpi-valor">{pesos(r.pagado)}</span>
-        <small className="suave">{pct(r.cubierto, r.esperado)} % de lo esperado{r.en_plazo > 0 ? ` · ${pesos(r.en_plazo)} en plazo` : ''}</small></div>
-      <div className="kpi rep-kpi"><span className="kpi-titulo">Clientes que se quedan<Ayuda texto="De las suscripciones vigentes al inicio del periodo más las nuevas, el porcentaje que no se canceló ni se cerró. No cuenta las que se contrataron y nunca pagaron el primer mes." /></span><span className="kpi-valor">{r.retencion === null ? '—' : `${r.retencion} %`}</span>
-        <small className="suave">{r.altas} {r.altas === 1 ? 'nueva' : 'nuevas'} · {r.bajas} {r.bajas === 1 ? 'cancelada' : 'canceladas'}</small></div>
-      <div className="kpi rep-kpi"><span className="kpi-titulo">Nota de los clientes<Ayuda texto="Promedio de las notas (de 1 a 5) que los clientes dieron a sus mantenciones en el periodo." /></span><span className="kpi-valor">{r.nota === null ? '—' : r.nota.toLocaleString('es-CL')}</span>
-        <small className="suave">{r.opiniones ? `de 5 · ${r.opiniones} ${r.opiniones === 1 ? 'opinión' : 'opiniones'}` : 'Aún sin opiniones'}</small></div>
-    </div>
-  );
-}
-
-// ---------- Gráficos ----------
-type PropsG = { meses: Mes[]; mostrar: Mostrar; ocultar: () => void };
-const redondeo = (v: number) => { const paso = v <= 4 ? 1 : v <= 8 ? 2 : v <= 100 ? 10 : v <= 100000 ? 20000 : 50000; return Math.max(paso, Math.ceil(v / paso) * paso); };
-// Barra con las esquinas de arriba redondeadas, apoyada en la base
-const barra = (x: number, base: number, w: number, h: number, r = 4) => {
-  if (h <= 0) return '';
-  const rr = Math.min(r, h, w / 2);
-  return `M${x} ${base} V${base - h + rr} q0 -${rr} ${rr} -${rr} h${w - 2 * rr} q${rr} 0 ${rr} ${rr} V${base} Z`;
-};
-const barraAbajo = (x: number, base: number, w: number, h: number, r = 4) => {
-  const rr = Math.min(r, h, w / 2);
-  return `M${x} ${base} V${base + h - rr} q0 ${rr} ${rr} ${rr} h${w - 2 * rr} q${rr} 0 ${rr} -${rr} V${base} Z`;
-};
-const Leyenda = ({ items }: { items: [string, string][] }) => (
-  <div className="leyenda">{items.map(([t, c]) => <span key={t}><i style={{ background: c }} />{t}</span>)}</div>
-);
-
-function EjeX({ meses, alto, paso }: { meses: Mes[]; alto: number; paso: number }) {
-  const cada = meses.length > 12 ? Math.ceil(meses.length / 12) : 1;
-  return <>{meses.map((m, k) => k % cada === 0 && <text key={m.mes} x={k * paso + paso / 2} y={alto + 18} textAnchor="middle" fontSize="11.5" fill={TINTA}>{etiquetaMes(m.mes)}</text>)}</>;
-}
-function EjeY({ max, alto, ancho, fmt }: { max: number; alto: number; ancho: number; fmt: (n: number) => string }) {
-  // Con pocos datos (conteos chicos) las marcas van de 1 en 1 o de 2 en 2, sin decimales
-  const ticks = max <= 8 ? Array.from({ length: max / (max <= 4 ? 1 : 2) + 1 }, (_, k) => k * (max <= 4 ? 1 : 2)) : [0, max / 4, max / 2, (max * 3) / 4, max];
-  return <>{ticks.map((t) => { const y = alto - (t / max) * alto; return <g key={t}><line x1={0} x2={ancho} y1={y} y2={y} stroke={REJILLA} /><text x={-8} y={y + 4} textAnchor="end" fontSize="11" fill={TINTA}>{fmt(t)}</text></g>; })}</>;
-}
-
-function GrafIngresos({ meses, mostrar, ocultar }: PropsG) {
-  const max = redondeo(Math.max(...meses.map((m) => Math.max(m.esperado, m.pagado)), 1));
-  const alto = 170, ancho = 420, paso = ancho / meses.length, w = Math.min(paso * 0.55, 40);
-  const miles = (n: number) => (n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${n}`);
-  return (
-    <>
-      <svg viewBox={`-48 -12 ${ancho + 56} ${alto + 34}`} width="100%" role="img" aria-label="Pagado y esperado por mes">
-        <EjeY max={max} alto={alto} ancho={ancho} fmt={miles} />
-        {meses.map((m, k) => {
-          const x = k * paso + (paso - w) / 2, he = (m.esperado / max) * alto, hp = (m.pagado / max) * alto;
-          return (
-            <g key={m.mes} className="hov" onMouseMove={(e) => mostrar(e, <><b>{mesLargo(m.mes)}</b><br />Pagado {pesos(m.pagado)}<br />Esperado {pesos(m.esperado)}{m.falto > 0 && <><br />Faltó {pesos(m.falto)}</>}{m.en_plazo > 0 && <><br />En plazo {pesos(m.en_plazo)}</>}</>)} onMouseLeave={ocultar}>
-              <rect x={k * paso} y={0} width={paso} height={alto} fill="transparent" />
-              <path d={barra(x, alto, w, he)} fill={FANTASMA} />
-              <path d={barra(x + w * 0.18, alto, w * 0.64, hp)} fill={S1} />
-            </g>
-          );
-        })}
-        <EjeX meses={meses} alto={alto} paso={paso} />
+    <section className="tarjeta reporte-tarjeta reporte-dona">
+      <svg width="112" height="112" viewBox="0 0 120 120" role="img" style={{ flex: 'none' }}
+        aria-label={total ? `Medios de pago: ${filas.map((m) => `${MEDIOS[m.medio] ?? 'Otros'} ${Math.round((m.n / total) * 100)} por ciento`).join(', ')}` : 'Sin pagos'}>
+        <g transform="rotate(-90 60 60)" fill="none" strokeWidth="16">
+          {!total && <circle cx="60" cy="60" r="46" stroke="#F0F3F5" />}
+          {filas.map((m, i) => {
+            const parte = m.n / total;
+            const el = <circle key={m.medio} cx="60" cy="60" r="46" stroke={COLORES_MEDIO[i]} strokeDasharray={`${Math.max(C * parte - separacion, 0.5).toFixed(1)} ${C.toFixed(1)}`} strokeDashoffset={(-C * acumulado).toFixed(1)} />;
+            acumulado += parte;
+            return el;
+          })}
+        </g>
+        <text x="60" y="58" textAnchor="middle" fontSize="18" fontWeight="600" fill="#1E1E1E">{total}</text>
+        <text x="60" y="74" textAnchor="middle" fontSize="10" fill="#66727C">{total === 1 ? 'pago' : 'pagos'}</text>
       </svg>
-      <Leyenda items={[['Pagado', S1], ['Esperado', FANTASMA]]} />
-    </>
+      <div className="reporte-dona-texto">
+        <h2 className="reporte-titulo">Cómo pagan <Ayuda texto={`Pagos recibidos ${enPeriodo} agrupados por medio de pago. Sale de Pagos.`} /></h2>
+        {total ? filas.map((m, i) => (
+          <span key={m.medio} className="reporte-ley"><i style={{ background: COLORES_MEDIO[i] }} />{MEDIOS[m.medio] ?? 'Otros'} · {Math.round((m.n / total) * 100)}%</span>
+        )) : <span className="suave">Sin pagos {enPeriodo}</span>}
+      </div>
+    </section>
   );
 }
 
-function GrafAltasBajas({ meses, mostrar, ocultar }: PropsG) {
-  const max = Math.max(...meses.map((m) => Math.max(m.altas, m.bajas)), 1);
-  const alto = 170, ancho = 420, paso = ancho / meses.length, w = Math.min(paso * 0.45, 34), cero = alto * 0.6, u = (cero - 18) / max;
+function Hallazgos({ h }: { h: Tablero['hallazgos'] }) {
+  const fin = h.equipos.reduce((a, e) => a + e.n, 0);
+  const tipos = mayuscula(h.equipos.map((e) => `${e.n} ${(EQUIPOS[e.tipo] ?? [e.tipo, e.tipo])[e.n === 1 ? 0 : 1]}`).join(', '));
+  const lista = [
+    h.sin_tarjeta > 0 && { fuerte: `${h.sin_tarjeta} de ${h.vigentes} ${h.vigentes === 1 ? 'plan paga' : h.sin_tarjeta === 1 ? 'planes paga' : 'planes pagan'} a mano.`, suave: 'Con tarjeta, el cobro llega solo.', a: '/admin/pagos', enlace: 'Ver pagos' },
+    fin > 0 && { fuerte: `${fin === 1 ? '1 equipo termina' : `${fin} equipos terminan`} su vida útil en 6 meses.`, suave: `${tipos}. Conviene cotizar ahora.`, a: '/admin/instalaciones', enlace: 'Ver equipos' },
+    h.sin_plan > 0 && { fuerte: `${h.sin_plan} ${h.sin_plan === 1 ? 'instalación' : 'instalaciones'} sin plan.`,
+      suave: h.plan_mensual ? `Con el plan más barato serían ${pesos(h.sin_plan * h.plan_mensual)} más al mes.` : 'Ofrecer un plan de mantención.', a: '/admin/clientes', enlace: 'Ver' },
+  ].filter(Boolean) as { fuerte: string; suave: string; a: string; enlace: string }[];
   return (
-    <>
-      <svg viewBox={`-10 -6 ${ancho + 20} ${alto + 28}`} width="100%" role="img" aria-label="Suscripciones nuevas y canceladas por mes">
-        <line x1={0} x2={ancho} y1={cero} y2={cero} stroke="#c9c6bd" />
-        {meses.map((m, k) => {
-          const x = k * paso + (paso - w) / 2, ha = m.altas * u, hb = m.bajas * u;
-          return (
-            <g key={m.mes} className="hov" onMouseMove={(e) => mostrar(e, <><b>{mesLargo(m.mes)}</b><br />Nuevas: {m.altas}<br />Canceladas: {m.bajas}</>)} onMouseLeave={ocultar}>
-              <rect x={k * paso} y={0} width={paso} height={alto} fill="transparent" />
-              {m.altas > 0 && <><path d={barra(x, cero - 1, w, ha)} fill={S1} /><text x={x + w / 2} y={cero - ha - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="#1d1d1f">+{m.altas}</text></>}
-              {m.bajas > 0 && <><path d={barraAbajo(x, cero + 1, w, hb)} fill={S2} /><text x={x + w / 2} y={cero + hb + 14} textAnchor="middle" fontSize="11" fontWeight="600" fill="#1d1d1f">−{m.bajas}</text></>}
-            </g>
-          );
-        })}
-        <EjeX meses={meses} alto={alto - 8} paso={paso} />
-      </svg>
-      <Leyenda items={[['Nuevas', S1], ['Canceladas', S2]]} />
-    </>
-  );
-}
-
-function GrafMantenciones({ meses, mostrar, ocultar }: PropsG) {
-  const max = redondeo(Math.max(...meses.map((m) => m.a_tiempo + m.tarde), 1));
-  const alto = 150, ancho = 420, paso = ancho / meses.length, w = Math.min(paso * 0.45, 34), u = alto / max;
-  return (
-    <>
-      <svg viewBox={`-32 -12 ${ancho + 40} ${alto + 34}`} width="100%" role="img" aria-label="Mantenciones a tiempo y cerradas tarde por mes">
-        <EjeY max={max} alto={alto} ancho={ancho} fmt={(n) => String(Math.round(n * 10) / 10)} />
-        {meses.map((m, k) => {
-          const x = k * paso + (paso - w) / 2, h1 = m.a_tiempo * u, h2 = m.tarde * u;
-          return (
-            <g key={m.mes} className="hov" onMouseMove={(e) => mostrar(e, <><b>{mesLargo(m.mes)}</b><br />A tiempo: {m.a_tiempo}<br />Cerradas tarde: {m.tarde}</>)} onMouseLeave={ocultar}>
-              <rect x={k * paso} y={0} width={paso} height={alto} fill="transparent" />
-              {m.tarde > 0
-                ? <><rect x={x} y={alto - h1} width={w} height={h1} fill={S1} /><path d={barra(x, alto - h1 - 2, w, h2 - 2)} fill={S2} /></>
-                : <path d={barra(x, alto, w, h1)} fill={S1} />}
-            </g>
-          );
-        })}
-        <EjeX meses={meses} alto={alto} paso={paso} />
-      </svg>
-      <Leyenda items={[['A tiempo', S1], ['Cerradas tarde', S2]]} />
-    </>
-  );
-}
-const resumenMantenciones = (meses: Mes[]) => {
-  const hechas = meses.reduce((a, m) => a + m.a_tiempo + m.tarde, 0), tarde = meses.reduce((a, m) => a + m.tarde, 0);
-  return hechas ? `${hechas} ${hechas === 1 ? 'hecha' : 'hechas'} · ${tarde} ${tarde === 1 ? 'cerrada' : 'cerradas'} tarde (${pct(tarde, hechas)} %)` : 'Sin mantenciones hechas en el periodo';
-};
-
-function HBarras({ filas, color, total, mostrar, ocultar }: { filas: { t: string; n: number; extra?: string }[]; color: string; total: number; mostrar: Mostrar; ocultar: () => void }) {
-  const max = Math.max(...filas.map((f) => f.n), 1);
-  return (
-    <div className="hbarras">
-      {filas.map((f) => (
-        <div key={f.t} className="hb" onMouseMove={(e) => mostrar(e, <><b>{f.t}</b><br />{f.n} ({pct(f.n, total)} %){f.extra && <><br />{f.extra}</>}</>)} onMouseLeave={ocultar}>
-          <span title={f.t}>{f.t}</span>
-          <div className="pista"><i style={{ width: `${(f.n / max) * 100}%`, background: color }} /></div>
-          <b>{f.n} · {pct(f.n, total)} %</b>
+    <section className="tarjeta reporte-tarjeta">
+      <Titulo texto="Lo que dicen los números" ayuda="Syntia los calcula con los pagos, equipos e instalaciones registrados. Se actualizan cada día." />
+      {lista.length ? lista.map((x, i) => (
+        <div key={x.fuerte} className="reporte-hallazgo">
+          <span className="reporte-numero">{i + 1}</span>
+          <span><strong>{x.fuerte}</strong> <span className="suave">{x.suave}</span> <Link to={x.a} className="enlace">{x.enlace} ›</Link></span>
         </div>
-      ))}
-    </div>
+      )) : <p className="suave reporte-vacio">Todo en orden: no hay cobros a mano, equipos por cambiar ni instalaciones sin plan.</p>}
+    </section>
   );
 }
 
-function MediosPago({ d, mostrar, ocultar }: { d: Datos; mostrar: Mostrar; ocultar: () => void }) {
-  const total = d.medios.reduce((a, m) => a + m.n, 0);
+function Tecnicos({ tecnicos, enPeriodo }: { tecnicos: Tablero['tecnicos']; enPeriodo: string }) {
+  const max = Math.max(...tecnicos.map((t) => t.visitas), 1);
+  const primerNombre = (n: string) => n.split(' ')[0];
   return (
-    <Caja titulo="Cómo pagan" sub={`${total} ${total === 1 ? 'pago' : 'pagos'} en el periodo`}>
-      {total ? <HBarras filas={d.medios.map((m) => ({ t: MEDIOS[m.medio] ?? m.medio, n: m.n, extra: pesos(m.monto) }))} color={S1} total={total} mostrar={mostrar} ocultar={ocultar} />
-        : <p className="suave">Aún no hay pagos en este periodo.</p>}
-    </Caja>
-  );
-}
-
-function CobrosTarjeta({ d, mostrar, ocultar }: { d: Datos; mostrar: Mostrar; ocultar: () => void }) {
-  const partes: [string, number, string][] = ([['Al primer intento', d.tarjeta.primer ?? 0, S1], ['Con reintento', d.tarjeta.reintento ?? 0, S3], ['No se pudo cobrar', d.tarjeta.fallido ?? 0, S2]] as [string, number, string][]).filter((p) => p[1] > 0);
-  const total = partes.reduce((a, p) => a + p[1], 0);
-  return (
-    <Caja titulo="Cobros con tarjeta" sub={total ? `${total} ${total === 1 ? 'mes cobrado' : 'meses cobrados'} con tarjeta` : 'Cobro automático cada mes'}>
-      {total ? (
+    <section className="tarjeta reporte-tarjeta">
+      <div className="reporte-cab reporte-cab-fila">
+        <h2 className="reporte-titulo">Visitas por técnico <Ayuda texto={`Visitas con informe enviado ${enPeriodo}. La nota es el promedio que dieron los clientes a sus visitas. Sale de Mantenciones.`} /></h2>
+        {tecnicos.length > 0 && <span className="suave reporte-chico">nota de clientes</span>}
+      </div>
+      {tecnicos.length ? (
         <>
-          <div className="apilada">{partes.map(([t, v, c]) => <i key={t} style={{ flex: v, background: c }} onMouseMove={(e) => mostrar(e, <><b>{t}</b><br />{v} de {total} ({pct(v, total)} %)</>)} onMouseLeave={ocultar} />)}</div>
-          <Leyenda items={partes.map(([t, v, c]) => [`${t} · ${pct(v, total)} %`, c])} />
+          {tecnicos.map((t) => (
+            <div key={t.nombre} className="reporte-tecnico">
+              <span title={t.nombre}>{t.nombre}</span>
+              <span className="reporte-barra"><span style={{ width: `${Math.round((t.visitas / max) * 85)}%` }} /><strong>{t.visitas}</strong></span>
+              <span className="num">{t.nota === null ? '—' : `★ ${coma(t.nota)}`}</span>
+            </div>
+          ))}
+          <p className="suave reporte-chico">A tiempo: {tecnicos.map((t) => `${primerNombre(t.nombre)} ${t.visitas ? Math.round((t.a_tiempo / t.visitas) * 100) : 0}%`).join(' · ')}</p>
         </>
-      ) : <p className="suave">Todavía no hay cobros automáticos con tarjeta en este periodo.</p>}
-      {(d.tarjeta.en_proceso ?? 0) > 0 && <small className="suave">{d.tarjeta.en_proceso} en proceso.</small>}
-    </Caja>
+      ) : <p className="suave reporte-vacio">Sin visitas con informe {enPeriodo}.</p>}
+    </section>
   );
 }
 
-function Opinion({ d, mostrar, ocultar }: { d: Datos; mostrar: Mostrar; ocultar: () => void }) {
-  const total = d.calificaciones.reduce((a, c) => a + c.n, 0);
+function Riesgo({ riesgo }: { riesgo: Tablero['riesgo'] }) {
+  const pago = riesgo.filter((r) => r.tipo === 'pago').reduce((a, r) => a + r.monto, 0);
+  const vence = riesgo.filter((r) => r.tipo === 'vence').reduce((a, r) => a + r.monto, 0);
+  const total = pago + vence;
   return (
-    <Caja titulo="Opinión de los clientes" sub={d.resumen.nota === null ? 'Aún sin opiniones' : `Promedio ${d.resumen.nota.toLocaleString('es-CL')} de 5`}>
-      {total ? <HBarras filas={d.calificaciones.map((c) => ({ t: '★'.repeat(c.nota), n: c.n }))} color={S1} total={total} mostrar={mostrar} ocultar={ocultar} />
-        : <p className="suave">Los clientes califican cada visita desde su portal.</p>}
-    </Caja>
-  );
-}
-
-function Tecnicos({ d }: { d: Datos }) {
-  const e = d.emergencias;
-  return (
-    <Caja titulo="Técnicos" sub="Visitas hechas en el periodo">
-      {d.tecnicos.length === 0 ? <Vacio>No hay técnicos activos.</Vacio> : (
-        <div className="tabla"><table>
-          <thead><tr><th>Técnico</th><th className="num">Visitas</th><th className="num" title="Informe enviado después de la fecha">Tarde</th><th className="num" title="Visitas pasadas sin informe">Sin informe</th><th className="num">Nota</th></tr></thead>
-          <tbody>{d.tecnicos.map((t) => (
-            <tr key={t.id}>
-              <td><span className="quien"><span className="avatar chico">{iniciales(t.nombre)}</span>{t.nombre}</span></td>
-              <td className="num">{t.visitas}</td><td className="num">{t.tarde}</td>
-              <td className={`num ${t.sin_informe ? 'texto-malo' : ''}`}>{t.sin_informe}</td>
-              <td className="num">{t.nota === null ? '—' : t.nota.toLocaleString('es-CL')}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
-      <div className="hallazgo gris"><span className="hallazgo-icono"><Zap size={18} /></span>
-        <div><strong>{e.n} {e.n === 1 ? 'emergencia' : 'emergencias'} en el periodo</strong>
-          <small>{e.horas === null ? 'Sin tiempo de respuesta registrado.' : e.horas === 0 ? 'Se respondieron en menos de una hora en promedio.' : `Tiempo promedio de respuesta: ${e.horas} ${e.horas === 1 ? 'hora' : 'horas'}.`}</small></div></div>
-    </Caja>
-  );
-}
-
-function SinPlan({ d }: { d: Datos }) {
-  const lista = d.sin_plan;
-  return (
-    <Caja titulo="Instalaciones sin suscripción" sub={d.sin_plan.length ? `${d.sin_plan.length} · conviene ofrecerles una suscripción` : 'Todas las instalaciones tienen suscripción'}
-      >
-      {lista.length === 0 ? <p className="suave">No hay instalaciones sin suscripción.</p> : (
-        <ul className="rep-lista">{lista.map((i) => {
-          const wa = whatsapp(i.telefono, `Hola ${i.cliente.split(' ')[0]}, te escribimos de ENINTI. ¿Te gustaría contratar una suscripción de mantención para ${i.instalacion}?`);
-          return (
-            <li key={i.instalacion_id}>
-              <span className="avatar chico">{iniciales(i.cliente)}</span>
-              <span className="rep-lista-texto"><Link to={`/admin/instalaciones/${i.instalacion_id}`}><strong>{i.instalacion}</strong></Link>
-                <small>{i.cliente}{i.potencia_kwp ? ` · ${Number(i.potencia_kwp).toLocaleString('es-CL')} kWp` : ''} · {i.situacion === 'nunca suscrita' ? 'nunca tuvo plan' : `plan terminado${i.ultima_fecha_fin ? ` el ${fechaCorta(i.ultima_fecha_fin)}` : ''}`}</small></span>
-              {wa ? <a href={wa} target="_blank" rel="noreferrer" className="boton secundario mini">Ofrecer plan</a> : <small className="suave">Sin teléfono</small>}
-            </li>
-          );
-        })}</ul>
-      )}
-    </Caja>
-  );
-}
-
-function Datos2({ d }: { d: Datos }) {
-  return (
-    <details className="rep-datos">
-      <summary>Ver los números</summary>
-      <div className="tabla"><table>
-        <thead><tr><th>Mes</th><th className="num">Esperado</th><th className="num">Pagado</th><th className="num">Faltó</th><th className="num">En plazo</th></tr></thead>
-        <tbody>{d.meses.map((m) => <tr key={m.mes}><td>{mesLargo(m.mes)}</td><td className="num">{pesos(m.esperado)}</td><td className="num">{pesos(m.pagado)}</td><td className="num">{pesos(m.falto)}</td><td className="num">{pesos(m.en_plazo)}</td></tr>)}</tbody>
-      </table></div>
-    </details>
+    <section className="tarjeta reporte-tarjeta">
+      <Titulo texto="Ingreso en riesgo" ayuda="Valor mensual de los planes con pago rechazado o pendiente, más los que vencen en los próximos 30 días sin renovar." />
+      <p className="reporte-riesgo-total">{pesos(total)} <span className="suave">al mes</span></p>
+      {total > 0 ? (
+        <>
+          <div className="reporte-apilada" role="img" aria-label={`Pagos pendientes ${pesos(pago)}, planes por vencer ${pesos(vence)}`}>
+            {pago > 0 && <span style={{ flex: pago, background: ROJO }} />}
+            {vence > 0 && <span style={{ flex: vence, background: AMARILLO }} />}
+          </div>
+          <div className="reporte-apilada-ley suave">
+            {pago > 0 && <span><i style={{ background: ROJO }} />Pago pendiente {pesos(pago)}</span>}
+            {vence > 0 && <span><i style={{ background: AMARILLO }} />Por vencer {pesos(vence)}</span>}
+          </div>
+          {riesgo.slice(0, 5).map((r, i) => (
+            <div key={`${r.cliente}-${i}`} className="reporte-riesgo-fila"><span><strong>{r.cliente}</strong> · {r.motivo.toLowerCase()}</span><span>{pesos(r.monto)}</span></div>
+          ))}
+          {riesgo.length > 5 && <Link to="/admin/suscripciones" className="enlace reporte-chico">Ver los {riesgo.length} ›</Link>}
+        </>
+      ) : <p className="suave reporte-vacio">Ningún pago pendiente ni plan por vencer en los próximos 30 días.</p>}
+    </section>
   );
 }

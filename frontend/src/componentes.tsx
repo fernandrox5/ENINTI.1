@@ -1,7 +1,7 @@
 // Componentes de interfaz comunes (estilo de los mockups de Syntia)
 import { Component, useEffect, useId, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, CalendarDays, Check, ChevronLeft, CircleHelp, Clock, Loader2, MinusCircle, X, type LucideIcon } from 'lucide-react';
+import { AlertCircle, CalendarDays, Check, ChevronLeft, Clock, Loader2, MinusCircle, X, type LucideIcon } from 'lucide-react';
 
 // Logo de Syntia: dos flechas amarillas y el nombre (sin círculo de fondo)
 // variante "amarilla": flechas rellenas (ingreso) · "linea": flechas oscuras de trazo con "Syntia." (menús)
@@ -199,14 +199,14 @@ export function Pestanas<T extends string>({ opciones, valor, cambiar }: { opcio
   );
 }
 
-// Signo "?" junto al título de una tarjeta: al pasar el puntero (o tocarlo en el celular) explica de dónde sale la cifra.
+// Signo "?" junto a un título: al pasar el puntero (o tocarlo en el celular) explica de dónde sale la cifra.
 // No es un botón: dentro de una tarjeta que es enlace, tocarlo no navega.
 export function Ayuda({ texto }: { texto: string }) {
   const parar = (e: { preventDefault: () => void; stopPropagation: () => void }) => { e.preventDefault(); e.stopPropagation(); };
   return (
-    <span className="ayuda" tabIndex={0} role="note" aria-label={texto} onClick={parar}>
-      <CircleHelp size={15} strokeWidth={2} aria-hidden />
-      <span className="ayuda-texto" aria-hidden>{texto}</span>
+    <span className="ayuda" tabIndex={0} role="note" aria-label={`De dónde sale este dato: ${texto}`} onClick={parar}>
+      <span aria-hidden>?</span>
+      <span className="ayuda-texto" aria-hidden><b>De dónde sale</b>{texto}</span>
     </span>
   );
 }

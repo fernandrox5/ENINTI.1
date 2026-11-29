@@ -201,8 +201,8 @@ export default function InstalacionFicha() {
                   <td>{fechaCorta(d.created_at)}</td>
                   <td><label className="check"><input type="checkbox" checked={d.visible_cliente} onChange={(ev) => visibilidad(d.id, ev.target.checked)} /> {d.visible_cliente ? 'Sí' : 'No'}</label></td>
                   <td><div className="acciones sin-corte">
-                    <button type="button" className="boton secundario mini" onClick={() => abrirDocumento(d.id)}>Ver</button>
-                    <button type="button" className="boton peligro mini" onClick={() => eliminarDocumento(d.id, d.nombre)}>Eliminar</button>
+                    <button type="button" className="accion-fila" onClick={() => abrirDocumento(d.id)}>Ver ›</button>
+                    <button type="button" className="accion-fila peligro" onClick={() => eliminarDocumento(d.id, d.nombre)}>Eliminar</button>
                   </div></td>
                 </tr>
               ))}</tbody>

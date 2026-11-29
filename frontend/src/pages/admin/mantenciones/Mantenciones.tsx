@@ -157,7 +157,7 @@ export default function Mantenciones() {
           <h2>Por agendar</h2>
           <ul className="lista-simple">{datos.sin_fecha.map((m) => (
             <li key={m.id}><span><strong>{m.instalacion || m.instalacion_codigo}</strong> <small className="suave">{TIPOS_MANTENCION[m.tipo]} · {m.cliente}</small></span>
-              <Link to={`/admin/mantenciones/${m.id}`} className="boton secundario mini">Agendar</Link></li>
+              <Link to={`/admin/mantenciones/${m.id}`} className="accion-fila">Agendar ›</Link></li>
           ))}</ul>
         </section>
       )}

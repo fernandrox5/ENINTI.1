@@ -149,11 +149,11 @@ function TablaPagos({ pagos, listo, boleta }: { pagos: Pago[]; listo: (m: string
             <td className="num">{pesos(p.monto)}</td>
             <td>{boleta && p.estado === 'pagado'
               ? (p.nro_boleta ? <Etiqueta tono="buena">{p.nro_boleta}</Etiqueta>
-                : <button type="button" className="boton secundario mini" onClick={() => setAccion({ tipo: 'boleta', p })}>Agregar boleta</button>)
+                : <button type="button" className="accion-fila" onClick={() => setAccion({ tipo: 'boleta', p })}>Agregar boleta ›</button>)
               : <><Etiqueta tono={ESTADO_PAGO[p.estado][0]}>{ESTADO_PAGO[p.estado][1]}</Etiqueta>
                 {(p.motivo_anulacion || p.motivo_rechazo) && <small>{p.motivo_anulacion || p.motivo_rechazo}</small>}</>}</td>
-            <td>{p.estado === 'pagado' && <button type="button" className="enlace-peligro" onClick={() => setAccion({ tipo: 'anular', p })}>Anular</button>}
-              {p.estado !== 'pagado' && <button type="button" className="boton secundario mini" onClick={() => navegar(`/admin/suscripciones/${p.suscripcion_id}`)}>Ver</button>}</td>
+            <td>{p.estado === 'pagado' && <button type="button" className="accion-fila peligro" onClick={() => setAccion({ tipo: 'anular', p })}>Anular</button>}
+              {p.estado !== 'pagado' && <button type="button" className="accion-fila" onClick={() => navegar(`/admin/suscripciones/${p.suscripcion_id}`)}>Ver ›</button>}</td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -265,9 +265,9 @@ function PorValidar({ version, listo }: { version: number; listo: (m: string) =>
               <td>{MEDIOS[p.medio_pago] ?? p.medio_pago}{p.referencia_externa && <small>N° {p.referencia_externa}</small>}</td>
               <td className="num">{pesos(p.monto)}</td>
               <td><div className="acciones sin-corte">
-                {p.comprobante_path && <button type="button" className="boton secundario mini" onClick={() => ver(p.id)}>Ver comprobante</button>}
-                <button type="button" className="boton peligro mini" onClick={() => setRechazar(p)}>Rechazar</button>
-                <button type="button" className="boton primario mini" onClick={() => validar(p)}>Validar</button>
+                {p.comprobante_path && <button type="button" className="accion-fila" onClick={() => ver(p.id)}>Ver comprobante ›</button>}
+                <button type="button" className="accion-fila peligro" onClick={() => setRechazar(p)}>Rechazar</button>
+                <button type="button" className="accion-fila fuerte" onClick={() => validar(p)}>Validar ›</button>
               </div></td>
             </tr>
           ))}</tbody>
