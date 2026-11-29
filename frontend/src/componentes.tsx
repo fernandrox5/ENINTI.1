@@ -87,14 +87,18 @@ export function Volver({ a, texto = 'Volver' }: { a?: string; texto?: string }) 
 
 type CampoProps = { etiqueta: string; ayuda?: ReactNode; error?: string; accion?: ReactNode };
 
-// Campo con la etiqueta pequeña sobre el valor, como en los mockups
+// Campo según las maquetas: etiqueta arriba (siempre visible), la caja y debajo la ayuda o el error.
+// "(opcional)" en la etiqueta se muestra en gris.
+function Etiquetado({ id, etiqueta }: { id: string; etiqueta: string }) {
+  const opcional = etiqueta.match(/^(.*?)\s*\((opcional[^)]*)\)\s*$/i);
+  return <label htmlFor={id}>{opcional ? <>{opcional[1]} <em>({opcional[2]})</em></> : etiqueta}</label>;
+}
 export function Campo({ etiqueta, ayuda, error, accion, ...input }: CampoProps & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
   return (
     <div className={`campo-flotante ${error ? 'con-error' : ''}`}>
-      <label htmlFor={id}>{etiqueta}</label>
-      <input id={id} {...input} />
-      {accion && <span className="campo-accion">{accion}</span>}
+      <Etiquetado id={id} etiqueta={etiqueta} />
+      <span className="campo-caja"><input id={id} aria-invalid={error ? true : undefined} {...input} />{accion && <span className="campo-accion">{accion}</span>}</span>
       {(error || ayuda) && <small className={error ? 'error' : ''}>{error || ayuda}</small>}
     </div>
   );
@@ -104,8 +108,8 @@ export function Selector({ etiqueta, ayuda, children, ...select }: CampoProps & 
   const id = useId();
   return (
     <div className="campo-flotante">
-      <label htmlFor={id}>{etiqueta}</label>
-      <select id={id} {...select}>{children}</select>
+      <Etiquetado id={id} etiqueta={etiqueta} />
+      <span className="campo-caja"><select id={id} {...select}>{children}</select></span>
       {ayuda && <small>{ayuda}</small>}
     </div>
   );
@@ -115,8 +119,8 @@ export function AreaTexto({ etiqueta, ayuda, ...area }: CampoProps & TextareaHTM
   const id = useId();
   return (
     <div className="campo-flotante">
-      <label htmlFor={id}>{etiqueta}</label>
-      <textarea id={id} rows={3} {...area} />
+      <Etiquetado id={id} etiqueta={etiqueta} />
+      <span className="campo-caja"><textarea id={id} rows={3} {...area} /></span>
       {ayuda && <small>{ayuda}</small>}
     </div>
   );
@@ -187,6 +191,34 @@ export function Modal({ titulo, cerrar, children, ancho }: { titulo: string; cer
         </header>
         {children}
       </div>
+    </div>
+  );
+}
+
+// Panel que se abre desde la derecha (maqueta "Nuevo cliente · B"): deja ver la lista detrás.
+// Título arriba, contenido con desplazamiento y las acciones fijas abajo.
+export function PanelLateral({ titulo, cerrar, children, pie, onSubmit }: { titulo: string; cerrar: () => void; children: ReactNode; pie: ReactNode; onSubmit?: (e: React.FormEvent) => void }) {
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && cerrar();
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [cerrar]);
+  return (
+    <div className="lateral-fondo" onMouseDown={cerrar}>
+      <form className="lateral" role="dialog" aria-modal="true" aria-label={titulo} onMouseDown={(e) => e.stopPropagation()} onSubmit={onSubmit} noValidate>
+        <header><h2>{titulo}</h2><button type="button" className="icono-boton" onClick={cerrar} aria-label="Cerrar"><X size={20} /></button></header>
+        <div className="lateral-cuerpo">{children}</div>
+        <footer>{pie}</footer>
+      </form>
+    </div>
+  );
+}
+
+// Selector de dos o tres opciones en una pastilla (Persona | Empresa)
+export function Segmentos<T extends string>({ opciones, valor, cambiar, etiqueta }: { opciones: [T, string][]; valor: T; cambiar: (v: T) => void; etiqueta?: string }) {
+  return (
+    <div className="segmentos-pastilla" role="radiogroup" aria-label={etiqueta}>
+      {opciones.map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={valor === v} className={valor === v ? 'on' : ''} onClick={() => cambiar(v)}>{t}</button>)}
     </div>
   );
 }

@@ -67,7 +67,10 @@ router.get('/localidades', async (req, res) => {
   res.json(rows);
 });
 
-// Listado: ?q= nombre/RUT/correo · ?localidad= · ?filtro=activos|con_plan|sin_plan|recuperar|deuda|inactivos|todos · ?pagina=
+// Listado: ?q= nombre/RUT/correo/instalación · ?pagina=
+//   Filtros de la pantalla (varios valores separados por coma): ?localidades=1,2 · ?plan=con_plan,sin_plan,recuperar
+//   · ?pago=al_dia,deuda,por_vencer,por_validar · ?portal=activo,invitado,sin_acceso · ?estado=activos|inactivos|todos
+//   Se mantiene ?filtro= y ?localidad= (versión anterior)
 // Por recuperar: cliente activo sin plan vigente que sí tuvo uno antes
 const TUVO_PLAN = 'EXISTS (SELECT 1 FROM suscripciones s JOIN instalaciones i ON i.id = s.instalacion_id WHERE i.cliente_id = c.id)';
 
@@ -79,10 +82,25 @@ router.get('/', async (req, res) => {
   const params = [];
   if (q) {
     params.push(`%${q}%`, `%${q.replace(/[.\s]/g, '')}%`);
-    condiciones.push(`(c.nombre ILIKE $${params.length - 1} OR c.email ILIKE $${params.length - 1} OR c.rut ILIKE $${params.length})`);
+    condiciones.push(`(c.nombre ILIKE $${params.length - 1} OR c.email ILIKE $${params.length - 1} OR c.rut ILIKE $${params.length}
+      OR EXISTS (SELECT 1 FROM instalaciones i WHERE i.cliente_id = c.id AND (i.nombre ILIKE $${params.length - 1} OR i.codigo ILIKE $${params.length - 1})))`);
   }
+  const lista = (k, validos) => String(req.query[k] || '').split(',').filter((v) => validos.includes(v));
+  const ids = String(req.query.localidades || '').split(',').filter((v) => /^\d+$/.test(v)).map(Number);
+  if (ids.length) { params.push(ids); condiciones.push(`c.localidad_id = ANY($${params.length}::smallint[])`); }
+  const PLAN = { con_plan: 'COALESCE(v.vigentes, 0) > 0', sin_plan: `COALESCE(v.vigentes, 0) = 0 AND NOT ${TUVO_PLAN}`, recuperar: `COALESCE(v.vigentes, 0) = 0 AND ${TUVO_PLAN}` };
+  const PAGO = { al_dia: 'COALESCE(v.vigentes, 0) > 0 AND COALESCE(v.con_deuda, 0) = 0', deuda: 'COALESCE(v.con_deuda, 0) > 0',
+    por_vencer: 'COALESCE(v.vigentes, 0) > 0 AND v.dias_min BETWEEN 0 AND 30', por_validar: 'COALESCE(v.por_validar, 0) > 0' };
+  const PORTAL = { activo: 'c.perfil_id IS NOT NULL AND u.email_confirmed_at IS NOT NULL', invitado: 'c.perfil_id IS NOT NULL AND u.email_confirmed_at IS NULL', sin_acceso: 'c.perfil_id IS NULL' };
+  const alguno = (sel, mapa) => { if (sel.length) condiciones.push(`(${sel.map((k) => `(${mapa[k]})`).join(' OR ')})`); };
+  alguno(lista('plan', Object.keys(PLAN)), PLAN);
+  alguno(lista('pago', Object.keys(PAGO)), PAGO);
+  alguno(lista('portal', Object.keys(PORTAL)), PORTAL);
+  const estado = ['activos', 'inactivos', 'todos'].includes(req.query.estado) ? req.query.estado : null;
+  if (estado === 'activos') condiciones.push('c.activo');
+  if (estado === 'inactivos') condiciones.push('NOT c.activo');
   if (req.query.localidad) { params.push(req.query.localidad); condiciones.push(`c.localidad_id = $${params.length}`); }
-  if (filtro === 'activos') condiciones.push('c.activo');
+  if (filtro === 'activos' && !estado) condiciones.push('c.activo');
   if (filtro === 'inactivos') condiciones.push('NOT c.activo');
   if (filtro === 'deuda') condiciones.push('COALESCE(v.deuda, 0) > 0');
   if (filtro === 'con_plan') condiciones.push('c.activo AND COALESCE(v.vigentes, 0) > 0');
@@ -94,6 +112,9 @@ router.get('/', async (req, res) => {
            (COALESCE(v.vigentes, 0) = 0 AND ${TUVO_PLAN}) AS por_recuperar,
            CASE WHEN c.perfil_id IS NULL THEN 'sin_acceso' WHEN u.email_confirmed_at IS NULL THEN 'invitado' ELSE 'activo' END AS portal,
            (SELECT count(*)::int FROM instalaciones i WHERE i.cliente_id = c.id) AS instalaciones,
+           (SELECT string_agg(coalesce(i.nombre, i.codigo), ', ' ORDER BY i.id) FROM instalaciones i WHERE i.cliente_id = c.id AND i.activa) AS instalaciones_nombres,
+           (SELECT string_agg(DISTINCT t.nombre, ', ') FROM suscripciones s JOIN instalaciones i ON i.id = s.instalacion_id
+              JOIN tipos_suscripcion t ON t.id = s.tipo_suscripcion_id WHERE i.cliente_id = c.id AND s.estado = 'vigente') AS planes,
            COALESCE(v.deuda, 0) AS deuda, COALESCE(v.max_adeudados, 0) AS max_adeudados, COALESCE(v.con_deuda, 0) AS con_deuda,
            COALESCE(v.por_validar, 0) AS por_validar, COALESCE(v.vigentes, 0) AS vigentes, v.dias_min,
            g.tipo AS gestion_tipo, g.fecha AS gestion_fecha

@@ -26,7 +26,7 @@ async function rangoMes(mes) {
 
 const COLUMNAS = `p.id, p.periodo, p.monto, p.fecha_pago, p.medio_pago, p.estado, p.referencia_externa, p.nro_boleta, p.boleta_emitida_at,
   p.observaciones, p.motivo_rechazo, p.motivo_anulacion, p.comprobante_path, p.cobro_id, p.created_at,
-  s.id AS suscripcion_id, s.codigo AS suscripcion, c.id AS cliente_id, c.nombre AS cliente, i.nombre AS instalacion, i.codigo AS instalacion_codigo,
+  s.id AS suscripcion_id, s.codigo AS suscripcion, c.id AS cliente_id, c.nombre AS cliente, c.rut AS cliente_rut, i.nombre AS instalacion, i.codigo AS instalacion_codigo,
   r.nombre AS registrado_por, v.nombre AS validado_por, k.canal AS cobro_canal`;
 const DESDE = `FROM pagos p
   JOIN suscripciones s ON s.id = p.suscripcion_id
@@ -65,13 +65,26 @@ router.get('/', async (req, res) => {
   const filtros = [];
   const params = [];
   const agregar = (sql, valor) => { params.push(valor); filtros.push(sql.replace('$?', `$${params.length}`)); };
+  // Filtros de la pantalla (varios valores separados por coma): ?estado=pagado,pendiente · ?medio=tarjeta,efectivo
+  // · ?boleta=con|sin · ?monto_min= · ?monto_max=. Con ?mes= y sin ?estado= se listan solo los pagados (versión anterior).
+  const estados = String(req.query.estado || '').split(',').filter((v) => ['pagado', 'pendiente', 'rechazado', 'anulado'].includes(v));
+  const medios = String(req.query.medio || '').split(',').filter((v) => MEDIOS.includes(v));
   if (req.query.mes) {
     const { desde, hasta } = await rangoMes(req.query.mes);
-    agregar("p.estado = 'pagado' AND p.fecha_pago >= $?", desde);
-    agregar('p.fecha_pago < $?', hasta);
+    if (req.query.estado === undefined) {
+      agregar("p.estado = 'pagado' AND p.fecha_pago >= $?", desde);
+      agregar('p.fecha_pago < $?', hasta);
+    } else {
+      agregar('coalesce(p.fecha_pago, p.created_at) >= $?', desde);
+      agregar('coalesce(p.fecha_pago, p.created_at) < $?', hasta);
+    }
   }
-  if (['pagado', 'pendiente', 'rechazado', 'anulado'].includes(req.query.estado)) agregar('p.estado = $?', req.query.estado);
-  if (MEDIOS.includes(req.query.medio)) agregar('p.medio_pago = $?', req.query.medio);
+  if (estados.length) agregar('p.estado::text = ANY($?::text[])', estados);
+  if (medios.length) agregar('p.medio_pago::text = ANY($?::text[])', medios);
+  if (req.query.boleta === 'con') filtros.push("coalesce(p.nro_boleta, '') <> ''");
+  if (req.query.boleta === 'sin') filtros.push("p.estado = 'pagado' AND coalesce(p.nro_boleta, '') = ''");
+  if (/^\d+$/.test(req.query.monto_min || '')) agregar('p.monto >= $?', Number(req.query.monto_min));
+  if (/^\d+$/.test(req.query.monto_max || '')) agregar('p.monto <= $?', Number(req.query.monto_max));
   if (req.query.origen === 'linea') filtros.push('p.cobro_id IS NOT NULL');
   if (req.query.origen === 'manual') filtros.push('p.cobro_id IS NULL');
   const q = String(req.query.q || '').trim();

@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CreditCard, Download, Plus, RefreshCw, Search } from 'lucide-react';
 import { api, descargar } from '../../../api';
 import { avisar } from '../../../avisos';
+import { BarraFiltros, aParams, useBusqueda, type DefFiltro, type Seleccion } from '../../../filtros';
 import { useDatos } from '../../../useDatos';
 import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Vacio, type Tono } from '../../../componentes';
 import { MEDIOS, fechaCorta, hoyISO, mes, pesos } from '../../../formato';
@@ -19,7 +20,7 @@ interface Resumen {
 export interface Pago {
   id: number; periodo: string; monto: number; fecha_pago: string | null; medio_pago: string; estado: string; referencia_externa: string | null;
   nro_boleta: string | null; observaciones: string | null; motivo_rechazo: string | null; motivo_anulacion: string | null; comprobante_path: string | null;
-  cobro_id: number | null; created_at: string; suscripcion_id: number; suscripcion: string; cliente_id: number; cliente: string;
+  cobro_id: number | null; created_at: string; suscripcion_id: number; suscripcion: string; cliente_id: number; cliente: string; cliente_rut?: string | null;
   instalacion: string | null; registrado_por: string | null; validado_por: string | null; cobro_canal: string | null;
 }
 interface ListaPagos { pagos: Pago[]; total: number; monto: number; pagina: number; por_pagina: number }
@@ -103,9 +104,25 @@ export default function Pagos() {
   );
 }
 
-// ---------- Pagos del mes (083) ----------
+// ---------- Pagos del mes (maqueta A): buscador y filtros en menús ----------
+const MONTOS: Record<string, [string, string]> = { hasta_15: ['', '15000'], de_15_30: ['15001', '30000'], mas_30: ['30001', ''] };
 function PagosDelMes({ mesSel, setMesSel, resumen, version, listo }: { mesSel: string; setMesSel: (m: string) => void; resumen: Resumen | null; version: number; listo: (m: string) => void }) {
-  const { datos, error, cargando } = useDatos<ListaPagos>(`/admin/pagos?mes=${mesSel}&v=${version}`);
+  const { texto, setTexto, valor: q } = useBusqueda();
+  const [seleccion, setSeleccion] = useState<Seleccion>({ mes: [mesSel], estado: ['pagado'] });
+  const [pagina, setPagina] = useState(1);
+  useEffect(() => { setPagina(1); if (seleccion.mes?.[0]) setMesSel(seleccion.mes[0]); }, [q, seleccion, setMesSel]);
+  const filtros: DefFiltro[] = [
+    { clave: 'mes', titulo: 'Mes', unico: true, opciones: meses().map((m) => ({ valor: m, texto: mesCorto(`${m}-01`) })) },
+    { clave: 'medio', titulo: 'Medio', opciones: ['tarjeta', 'transferencia', 'efectivo', 'deposito'].map((m) => ({ valor: m, texto: MEDIOS[m] ?? m })) },
+    { clave: 'estado', titulo: 'Estado', opciones: Object.entries(ESTADO_PAGO).map(([valor, [, texto]]) => ({ valor, texto })) },
+    { clave: 'boleta', titulo: 'Boleta', unico: true, opciones: [{ valor: 'sin', texto: 'Sin boleta' }, { valor: 'con', texto: 'Con boleta' }] },
+    { clave: 'monto', titulo: 'Monto', unico: true, opciones: [{ valor: 'hasta_15', texto: 'Hasta $15.000' }, { valor: 'de_15_30', texto: '$15.001 a $30.000' }, { valor: 'mas_30', texto: 'Más de $30.000' }] },
+  ];
+  const { monto, ...resto } = seleccion;
+  const [min, max] = MONTOS[monto?.[0] ?? ''] ?? ['', ''];
+  const params = new URLSearchParams({ ...aParams(resto), estado: (seleccion.estado ?? []).join(','), ...(q ? { q } : {}), ...(min ? { monto_min: min } : {}), ...(max ? { monto_max: max } : {}), pagina: String(pagina), v: String(version) });
+  const { datos, error, cargando } = useDatos<ListaPagos>(`/admin/pagos?${params}`);
+  const paginas = datos ? Math.max(1, Math.ceil(datos.total / datos.por_pagina)) : 1;
   const [descargando, setDescargando] = useState(false);
   const excel = async () => {
     setDescargando(true);
@@ -113,22 +130,25 @@ function PagosDelMes({ mesSel, setMesSel, resumen, version, listo }: { mesSel: s
   };
   return (
     <>
-      <div className="filtros">
-        <label className="selector-mes"><span>Mes</span>
-          <select value={mesSel} onChange={(e) => setMesSel(e.target.value)}>
-            {meses().map((m) => <option key={m} value={m}>{mesCorto(`${m}-01`)}</option>)}
-          </select>
-        </label>
-        {resumen && <span className="total-mes">Total cobrado <strong>{pesos(resumen.cobrado)}</strong> · {resumen.pagos} {resumen.pagos === 1 ? 'pago' : 'pagos'} · <span className="suave">{resumen.con_boleta} con boleta</span></span>}
-        <button type="button" className="boton secundario chico empujar" disabled={descargando} onClick={excel}><Download size={18} /> Descargar Excel</button>
+      <div className="barra-acciones">
+        {resumen ? <span className="total-mes">Cobrado en {mesCorto(`${mesSel}-01`)} <strong>{pesos(resumen.cobrado)}</strong> · {resumen.pagos} {resumen.pagos === 1 ? 'pago' : 'pagos'} · <span className="suave">{resumen.con_boleta} con boleta</span></span> : <span />}
+        <button type="button" className="boton secundario" disabled={descargando} onClick={excel}><Download size={16} /> {descargando ? 'Preparando…' : 'Descargar Excel'}</button>
       </div>
-      {resumen && resumen.medios.length > 0 && (
-        <div className="chips">{resumen.medios.map((m) => <span key={m.medio} className="etiqueta neutra">{MEDIOS[m.medio] ?? m.medio} · {m.pagos} · {pesos(m.monto)}</span>)}</div>
-      )}
+      <BarraFiltros busqueda={texto} setBusqueda={setTexto} placeholder="Buscar por cliente, RUT, instalación o N° de boleta"
+        filtros={filtros} seleccion={seleccion} cambiar={setSeleccion} mostrando={datos?.pagos.length} total={datos?.total} />
       <Aviso>{error}</Aviso>
-      {cargando && !datos ? <Cargando /> : datos && (datos.pagos.length === 0 ? <Vacio>No hay pagos en este mes.</Vacio> : (
+      {cargando && !datos ? <Cargando /> : datos && (datos.pagos.length === 0 ? <Vacio>No hay pagos con esta búsqueda o filtros.</Vacio> : (
         <TablaPagos pagos={datos.pagos} listo={listo} boleta />
       ))}
+      {datos && datos.total > datos.por_pagina && (
+        <div className="paginacion">
+          <span className="suave">Página {pagina} de {paginas}</span>
+          <div className="acciones">
+            <button type="button" className="boton secundario chico" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Ver anteriores</button>
+            <button type="button" className="boton secundario chico" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Ver siguientes</button>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -144,7 +164,7 @@ function TablaPagos({ pagos, listo, boleta }: { pagos: Pago[]; listo: (m: string
         <tbody>{pagos.map((p) => (
           <tr key={p.id} className={p.estado === 'anulado' ? 'retirado' : ''}>
             <td>{p.fecha_pago ? fechaCorta(p.fecha_pago) : fechaCorta(p.created_at)}</td>
-            <td><Link to={`/admin/clientes/${p.cliente_id}`}>{p.cliente}</Link>{p.instalacion && <small>{p.instalacion}</small>}</td>
+            <td><Link to={`/admin/clientes/${p.cliente_id}`}>{p.cliente}</Link><small>{[p.instalacion, p.cliente_rut ? `RUT ${p.cliente_rut}` : null].filter(Boolean).join(' · ')}</small></td>
             <td>{mesCorto(p.periodo)}</td>
             <td><MedioPago p={p} /></td>
             <td className="num">{pesos(p.monto)}</td>

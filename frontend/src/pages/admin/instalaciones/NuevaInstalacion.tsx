@@ -5,11 +5,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CalendarDays, Check, Plus, Search, Trash2 } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
-import { Aviso, Campo, Selector, Volver } from '../../../componentes';
+import { Aviso, Campo, Segmentos, Selector, Volver } from '../../../componentes';
 import { TIPOS_EQUIPO, fechaCorta, formatearRut, hoyISO } from '../../../formato';
 import { CamposEquipo, EQUIPO_VACIO, SISTEMAS_LARGO, describirEquipo, equipoParaApi, type DatosEquipo, type Opciones } from './comun';
 import { CamposInstalacion, type DatosInstalacion } from './InstalacionFicha';
-import { Pasos } from './ReemplazarEquipo';
 import { avisar } from '../../../avisos';
 
 interface ClienteBuscado { id: number; nombre: string; rut: string | null; localidad: string | null; portal: string }
@@ -19,6 +18,7 @@ interface Resultado {
   visita: { id: number; fecha_programada: string; hora_inicio: string | null } | null;
 }
 
+const PASOS: [string, string][] = [['Cliente', 'Datos y contacto'], ['Instalación', 'Dirección, potencia y fecha'], ['Equipos', 'Paneles, inversor, batería'], ['Revisar', 'Confirmar y crear']];
 const CLIENTE_VACIO = { nombre: '', rut: '', email: '', telefono: '', direccion: '', localidad_id: '', es_empresa: false, origen: '' };
 const INSTALACION_VACIA: DatosInstalacion = {
   nombre: '', direccion: '', localidad_id: '', latitud: '', longitud: '', fecha_instalacion: hoyISO(), potencia_kwp: '', tipo_sistema: '',
@@ -127,28 +127,43 @@ export default function NuevaInstalacion() {
   return (
     <>
       <Volver a="/admin/instalaciones" texto="Instalaciones" />
-      <Pasos pasos={['Cliente', 'Instalación', 'Equipos', 'Revisar']} actual={paso} />
+      <div className="asistente-b">
+      <nav className="pasos-lateral tarjeta" aria-label="Pasos">
+        {PASOS.map(([t, d], k) => (
+          <button key={t} type="button" className={`${k === paso ? 'actual' : ''} ${k < paso ? 'hecho' : ''}`} aria-current={k === paso ? 'step' : undefined}
+            disabled={k > paso} onClick={() => k < paso && setPaso(k)}>
+            <b>{k < paso ? <Check size={14} strokeWidth={3} /> : k + 1}</b><span><strong>{t}</strong><small>{d}</small></span>
+          </button>
+        ))}
+      </nav>
+      <div className="asistente-b-contenido">
 
       {paso === 0 && (
-        <div className="tarjeta asistente">
-          <header>
-            <h2>Cliente</h2>
-            <div className="segmentos chicos">
-              <button type="button" className={modoCliente === 'nuevo' ? 'activo' : ''} onClick={() => setModoCliente('nuevo')}>Cliente nuevo</button>
-              <button type="button" className={modoCliente === 'existente' ? 'activo' : ''} onClick={() => setModoCliente('existente')}>Cliente existente</button>
-            </div>
-          </header>
+        <div className="tarjeta asistente asistente-paso">
+          <div>
+            <h2>{modoCliente === 'nuevo' ? 'Datos del cliente' : 'Elegir un cliente registrado'}</h2>
+            <p className="suave asistente-sub">{modoCliente === 'nuevo'
+              ? <>¿Ya está registrado? <button type="button" className="enlace-subrayado" onClick={() => setModoCliente('existente')}>Buscar un cliente existente</button></>
+              : <>¿Es un cliente nuevo? <button type="button" className="enlace-subrayado" onClick={() => setModoCliente('nuevo')}>Agregar sus datos</button></>}</p>
+          </div>
           {modoCliente === 'nuevo' ? (
-            <div className="formulario tres">
-              <Campo etiqueta="Nombre o razón social" value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })} />
-              <Campo etiqueta="RUT" placeholder="16.432.778-1" value={cliente.rut} onChange={(e) => setCliente({ ...cliente, rut: e.target.value })} onBlur={() => setCliente({ ...cliente, rut: formatearRut(cliente.rut) })} />
-              <Campo etiqueta="Correo" type="email" value={cliente.email} onChange={(e) => setCliente({ ...cliente, email: e.target.value })} ayuda="Para enviarle el acceso al portal" />
-              <Campo etiqueta="Teléfono" type="tel" placeholder="+56 9 8765 4321" value={cliente.telefono} onChange={(e) => setCliente({ ...cliente, telefono: e.target.value })} />
-              <Campo etiqueta="Dirección" value={cliente.direccion} onChange={(e) => setCliente({ ...cliente, direccion: e.target.value })} />
-              <Selector etiqueta="Localidad" value={cliente.localidad_id} onChange={(e) => setCliente({ ...cliente, localidad_id: e.target.value })}>
-                <option value="">Sin indicar</option>
-                {op?.localidades.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
-              </Selector>
+            <div className="asistente-campos">
+              <div className="campo-flotante"><label>Tipo de cliente</label>
+                <Segmentos etiqueta="Tipo de cliente" opciones={[['persona', 'Persona'], ['empresa', 'Empresa']]} valor={cliente.es_empresa ? 'empresa' : 'persona'}
+                  cambiar={(v) => setCliente({ ...cliente, es_empresa: v === 'empresa' })} /></div>
+              <Campo etiqueta={cliente.es_empresa ? 'Razón social' : 'Nombre completo'} placeholder={cliente.es_empresa ? 'Ej: Solar Norte SpA' : 'Ej: María Rojas Pérez'} value={cliente.nombre} onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })} />
+              <div className="lateral-dos">
+                <Campo etiqueta="RUT" placeholder="12.345.678-9" value={cliente.rut} onChange={(e) => setCliente({ ...cliente, rut: e.target.value })} onBlur={() => setCliente({ ...cliente, rut: formatearRut(cliente.rut) })} ayuda="Puede terminar en K" />
+                <Campo etiqueta="Teléfono" type="tel" placeholder="+56 9 1234 5678" value={cliente.telefono} onChange={(e) => setCliente({ ...cliente, telefono: e.target.value })} />
+              </div>
+              <Campo etiqueta="Correo" type="email" placeholder="nombre@correo.cl" value={cliente.email} onChange={(e) => setCliente({ ...cliente, email: e.target.value })} ayuda="Le enviaremos el acceso a su portal" />
+              <div className="lateral-dos">
+                <Campo etiqueta="Dirección" placeholder="Calle y número" value={cliente.direccion} onChange={(e) => setCliente({ ...cliente, direccion: e.target.value })} />
+                <Selector etiqueta="Comuna" value={cliente.localidad_id} onChange={(e) => setCliente({ ...cliente, localidad_id: e.target.value })}>
+                  <option value="">Sin indicar</option>
+                  {op?.localidades.map((l) => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                </Selector>
+              </div>
             </div>
           ) : (
             <BuscarCliente elegido={existente} elegir={(id) => api<ClienteFicha>(`/admin/clientes/${id}`).then(elegirExistente)} />
@@ -229,13 +244,18 @@ export default function NuevaInstalacion() {
       )}
 
       <Aviso>{error}</Aviso>
-      <div className="asistente-botones">
+      </div>
+      </div>
+      <div className="barra-fija">
         {paso === 0
-          ? <Link to="/admin/instalaciones" className="boton suave chico">Cancelar</Link>
-          : <button type="button" className="boton suave chico" onClick={() => setPaso(paso - 1)}>Atrás</button>}
-        {paso < 3
-          ? <button type="button" className="boton primario chico" onClick={continuar}>Continuar</button>
-          : <button type="button" className="boton primario chico" disabled={guardando} onClick={crear}>{guardando ? 'Creando…' : 'Crear instalación'}</button>}
+          ? <Link to="/admin/instalaciones" className="boton suave">Cancelar</Link>
+          : <button type="button" className="boton suave" onClick={() => setPaso(paso - 1)}>Atrás</button>}
+        <span className="barra-fija-botones">
+          <span className="suave barra-fija-paso">Paso {paso + 1} de 4</span>
+          {paso < 3
+            ? <button type="button" className="boton primario" onClick={continuar}>Continuar</button>
+            : <button type="button" className="boton primario" disabled={guardando} onClick={crear}>{guardando ? 'Creando…' : 'Crear instalación'}</button>}
+        </span>
       </div>
     </>
   );

@@ -76,6 +76,13 @@ router.get('/', async (req, res) => {
   const params = [];
   let busqueda = 'TRUE';
   if (q) { params.push(`%${q}%`, `%${q.replace(/[.\s]/g, '')}%`); busqueda = '(i.codigo ILIKE $1 OR i.nombre ILIKE $1 OR i.direccion ILIKE $1 OR c.nombre ILIKE $1 OR c.rut ILIKE $2)'; }
+  // Filtros de la pantalla (varios valores separados por coma): ?plan=al_dia,deuda,por_vencer,sin · ?localidades=1,2 · ?sistema=on_grid,off_grid,hibrido
+  const plan = String(req.query.plan || '').split(',').filter((k) => k in filtros && k !== 'todas');
+  if (plan.length) busqueda += ` AND (${plan.map((k) => `(${filtros[k]})`).join(' OR ')})`;
+  const ids = String(req.query.localidades || '').split(',').filter((v) => /^\d+$/.test(v)).map(Number);
+  if (ids.length) { params.push(ids); busqueda += ` AND i.localidad_id = ANY($${params.length}::smallint[])`; }
+  const sistemas = String(req.query.sistema || '').split(',').filter((v) => ['on_grid', 'off_grid', 'hibrido'].includes(v));
+  if (sistemas.length) { params.push(sistemas); busqueda += ` AND i.tipo_sistema::text = ANY($${params.length}::text[])`; }
   if (/^\d+$/.test(req.query.tecnico || '')) {
     params.push(Number(req.query.tecnico));
     busqueda += ` AND (i.instalador_id = $${params.length} OR EXISTS (SELECT 1 FROM mantenciones m WHERE m.instalacion_id = i.id AND m.tecnico_id = $${params.length} AND m.estado <> 'cancelada'))`;
@@ -92,7 +99,8 @@ router.get('/', async (req, res) => {
   );
   const { rows } = await pool.query(
     `SELECT i.id, i.codigo, i.nombre, i.direccion, i.tipo_sistema, i.potencia_kwp, l.nombre AS localidad,
-            c.id AS cliente_id, c.nombre AS cliente,
+            c.id AS cliente_id, c.nombre AS cliente, c.rut AS cliente_rut,
+            (SELECT t.nombre FROM tipos_suscripcion t JOIN suscripciones s ON s.tipo_suscripcion_id = t.id WHERE s.id = v.suscripcion_id) AS plan,
             v.suscripcion_id, v.dias_restantes, v.periodos_adeudados, v.pagos_por_validar,
             (SELECT json_build_object('fecha', m.fecha_programada, 'tecnico', t.nombre)
              FROM mantenciones m LEFT JOIN tecnicos t ON t.id = m.tecnico_id

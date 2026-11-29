@@ -1,15 +1,17 @@
-// T-22 · Mockup 047: listado de clientes con búsqueda, localidad y estado
-import { useState } from 'react';
+// Clientes (maqueta A): buscador por nombre, RUT, correo o instalación y filtros en menús (comuna, plan, pago, portal, estado)
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { useDatos } from '../../../useDatos';
 import { Aviso, Cargando, Etiqueta, Vacio, type Tono } from '../../../componentes';
 import ClienteFormulario from './ClienteFormulario';
 import { avisar } from '../../../avisos';
+import { BarraFiltros, aParams, useBusqueda, type DefFiltro, type Seleccion } from '../../../filtros';
 
 export interface Localidad { id: number; nombre: string; comuna: string }
 interface FilaCliente {
   id: number; nombre: string; rut: string | null; telefono: string | null; activo: boolean; localidad: string | null; portal: Portal; por_recuperar: boolean;
+  instalaciones_nombres: string | null; planes: string | null;
   instalaciones: number; deuda: number; max_adeudados: number; con_deuda: number; por_validar: number;
   vigentes: number; dias_min: number | null; gestion_tipo: string | null; gestion_fecha: string | null;
 }
@@ -32,51 +34,56 @@ export function estadoSuscripciones(c: Pick<FilaCliente, 'activo' | 'con_deuda' 
   return ['neutra', 'Sin suscripción'];
 }
 
+const FILTROS_CLIENTES = (localidades: Localidad[]): DefFiltro[] => [
+  { clave: 'localidades', titulo: 'Comuna', opciones: localidades.map((l) => ({ valor: String(l.id), texto: l.nombre })) },
+  { clave: 'plan', titulo: 'Plan', opciones: [{ valor: 'con_plan', texto: 'Con plan' }, { valor: 'sin_plan', texto: 'Nunca tuvo plan' }, { valor: 'recuperar', texto: 'Para recuperar' }] },
+  { clave: 'pago', titulo: 'Pago', opciones: [{ valor: 'al_dia', texto: 'Al día' }, { valor: 'deuda', texto: 'Pago pendiente' }, { valor: 'por_vencer', texto: 'Vence en 30 días' }, { valor: 'por_validar', texto: 'Pago en revisión' }] },
+  { clave: 'portal', titulo: 'Portal', opciones: [{ valor: 'activo', texto: 'Activo' }, { valor: 'invitado', texto: 'Invitado' }, { valor: 'sin_acceso', texto: 'Sin acceso' }] },
+  { clave: 'estado', titulo: 'Estado', unico: true, opciones: [{ valor: 'activos', texto: 'Activos' }, { valor: 'inactivos', texto: 'Inactivos' }, { valor: 'todos', texto: 'Todos' }] },
+];
+
 export default function Clientes() {
   const navegar = useNavigate();
-  const [filtro, setFiltro] = useState<Filtro>('activos');
+  const { texto, setTexto, valor: q } = useBusqueda();
+  const [seleccion, setSeleccion] = useState<Seleccion>({ estado: ['activos'] });
   const [pagina, setPagina] = useState(1);
   const [nuevo, setNuevo] = useState(false);
-  const params = new URLSearchParams({ filtro, pagina: String(pagina) });
+  useEffect(() => setPagina(1), [q, seleccion]);
+  const { datos: localidades } = useDatos<Localidad[]>('/admin/clientes/localidades');
+  const params = new URLSearchParams({ ...aParams(seleccion), ...(q ? { q } : {}), estado: seleccion.estado?.[0] ?? 'todos', pagina: String(pagina) });
   const { datos, error, cargando } = useDatos<Listado>(`/admin/clientes?${params}`);
   const paginas = datos ? Math.max(1, Math.ceil(datos.total / datos.por_pagina)) : 1;
-  const chips: [Filtro, string, number | undefined][] = [
-    ['activos', 'Todos', datos?.conteo.activos], ['con_plan', 'Con plan', datos?.conteo.con_plan], ['sin_plan', 'Sin plan', datos?.conteo.sin_plan],
-    ['recuperar', 'Por recuperar', datos?.conteo.recuperar], ['inactivos', 'Inactivos', datos?.conteo.inactivos],
-  ];
 
   return (
     <>
       <div className="barra-acciones">
-        <div className="chips" role="group" aria-label="Filtrar clientes">
-          {chips.map(([f, texto, n]) => (
-            <button key={f} type="button" className={`chip ${filtro === f ? 'activo' : ''}`} aria-pressed={filtro === f}
-              onClick={() => { setFiltro(f); setPagina(1); }}>{texto}{n !== undefined ? ` · ${n}` : ''}</button>
-          ))}
-        </div>
-        <button type="button" className="boton primario chico" onClick={() => setNuevo(true)}><Plus size={18} /> Agregar cliente</button>
+        <span className="suave" style={{ fontSize: 13 }}>{datos ? `${datos.conteo.activos} ${datos.conteo.activos === 1 ? 'cliente activo' : 'clientes activos'}` : ''}</span>
+        <button type="button" className="boton primario" onClick={() => setNuevo(true)}><Plus size={16} /> Agregar cliente</button>
       </div>
+      <BarraFiltros busqueda={texto} setBusqueda={setTexto} placeholder="Buscar por nombre, RUT, correo o instalación"
+        filtros={FILTROS_CLIENTES(localidades ?? [])} seleccion={seleccion} cambiar={setSeleccion}
+        mostrando={datos?.clientes.length} total={datos?.total} />
 
       <Aviso>{error}</Aviso>
       {cargando && !datos ? <Cargando /> : datos && (datos.clientes.length === 0 ? (
-        <Vacio>No hay clientes en este filtro.</Vacio>
+        <Vacio>No hay clientes con esta búsqueda o filtros.</Vacio>
       ) : (
         <div className="tabla">
           <table>
             <thead>
-              <tr><th>Cliente</th><th>Teléfono</th><th>Instalaciones</th><th>Plan</th><th>Portal</th><th /></tr>
+              <tr><th>Cliente</th><th>Comuna</th><th>Instalaciones</th><th>Plan</th><th>Pago</th><th /></tr>
             </thead>
             <tbody>
               {datos.clientes.map((c) => {
-                const [tono, texto] = c.por_recuperar && c.activo ? ['mala', 'Por recuperar'] as [Tono, string] : estadoSuscripciones(c);
+                const [tono, texto] = c.por_recuperar && c.activo ? ['mala', 'Para recuperar'] as [Tono, string] : estadoSuscripciones(c);
                 return (
                   <tr key={c.id} className="clic" onClick={() => navegar(`/admin/clientes/${c.id}`)}>
-                    <td><strong>{c.nombre}</strong><small>{c.localidad || 'Sin localidad'}</small></td>
-                    <td>{c.telefono || '—'}</td>
-                    <td>{c.instalaciones}</td>
-                    <td><Etiqueta tono={tono}>{texto === 'Sin suscripción' ? 'Sin plan' : texto}</Etiqueta></td>
-                    <td><Etiqueta tono={PORTAL[c.portal][0]}>{PORTAL[c.portal][1]}</Etiqueta></td>
-                    <td className="num"><Link to={`/admin/clientes/${c.id}`} className="enlace" onClick={(e) => e.stopPropagation()}>Ver ›</Link></td>
+                    <td><strong>{c.nombre}</strong><small>{c.rut ? `RUT ${c.rut}` : 'Sin RUT'}</small></td>
+                    <td>{c.localidad || '—'}</td>
+                    <td>{c.instalaciones}{c.instalaciones_nombres ? ` · ${c.instalaciones_nombres}` : ''}</td>
+                    <td>{c.planes || 'Sin plan'}</td>
+                    <td>{texto === 'Sin suscripción' ? <span className="suave">—</span> : <Etiqueta tono={tono}>{texto}</Etiqueta>}</td>
+                    <td className="num"><Link to={`/admin/clientes/${c.id}`} className="accion-fila" onClick={(e) => e.stopPropagation()}>Ver ›</Link></td>
                   </tr>
                 );
               })}
@@ -84,15 +91,13 @@ export default function Clientes() {
           </table>
         </div>
       ))}
-      {datos && datos.total > 0 && (
+      {datos && datos.total > datos.por_pagina && (
         <div className="paginacion">
-          <span className="suave">Mostrando {datos.clientes.length} de {datos.total}</span>
-          {datos.total > datos.por_pagina && (
-            <div className="acciones">
-              <button type="button" className="boton secundario chico" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Ver anteriores</button>
-              <button type="button" className="boton secundario chico" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Ver siguientes</button>
-            </div>
-          )}
+          <span className="suave">Página {pagina} de {paginas}</span>
+          <div className="acciones">
+            <button type="button" className="boton secundario chico" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>Ver anteriores</button>
+            <button type="button" className="boton secundario chico" disabled={pagina >= paginas} onClick={() => setPagina(pagina + 1)}>Ver siguientes</button>
+          </div>
         </div>
       )}
 

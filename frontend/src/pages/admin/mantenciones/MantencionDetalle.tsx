@@ -1,8 +1,8 @@
 // T-28 y T-32 · Mockup 089: detalle de la mantención (asignar técnico, reprogramar, cancelar con
 // motivo) e informe de la visita, que la deja "realizada" y lo ve el cliente en su portal.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { FileText, Upload } from 'lucide-react';
+import { FileText, MoreHorizontal, Upload } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
 import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Selector, Volver } from '../../../componentes';
@@ -44,67 +44,120 @@ export default function MantencionDetalle() {
   const editable = m.estado === 'programada';
   const mostrarInforme = informe || m.estado === 'realizada';
 
+  const titulo = m.tipo === 'preventiva' ? 'Visita preventiva' : TIPOS_MANTENCION[m.tipo];
+  const cuando = fecha ? `${fecha === hoyISO() ? 'Hoy' : `El ${DIA(fecha)}`}${m.hora_inicio ? ` a las ${hora(m.hora_inicio)}` : ''}` : 'Sin fecha';
+  const tecnicoCorto = m.tecnico ? m.tecnico.split(' ')[0] : null;
+
   return (
     <>
-      <Volver a="/admin/mantenciones" texto="Calendario" />
-      <div className="ficha-cabecera">
-        <div className="ficha-titulo">
-          <h1>{TIPOS_MANTENCION[m.tipo]} <span className="suave">· {m.instalacion || m.direccion}</span></h1>
-          <p>
-            {fecha ? DIA(fecha) : 'Sin fecha'}{m.hora_inicio ? ` · ${hora(m.hora_inicio)}${m.hora_fin ? ` a ${hora(m.hora_fin)}` : ''}` : ''} ·
-            <Link to={`/admin/instalaciones/${m.instalacion_id}`}>{m.instalacion_codigo}</Link> ·
-            <Link to={`/admin/clientes/${m.cliente_id}`}>{m.cliente}</Link>
-            <Etiqueta tono={tono}>{texto}</Etiqueta>
-            <span className="codigo-chico">MNT-{String(m.id).padStart(4, '0')}</span>
-          </p>
+      <Volver a="/admin/mantenciones" texto="Mantenciones" />
+      <div className="visita-cabecera">
+        <div>
+          <div className="visita-titulo"><h1>{titulo}</h1><Etiqueta tono={tono}>{texto}</Etiqueta></div>
+          <p className="suave">{m.instalacion || m.instalacion_codigo} · <Link to={`/admin/clientes/${m.cliente_id}`}>{m.cliente}</Link> · MNT-{String(m.id).padStart(4, '0')}</p>
         </div>
+        {editable && (
+          <div className="visita-acciones">
+            <button type="button" className="boton secundario" onClick={() => setModal('agenda')}>{m.tecnico ? 'Reprogramar' : 'Asignar técnico'}</button>
+            <MenuMas opciones={[
+              ...(m.tecnico ? [{ texto: 'Cambiar técnico', hacer: () => setModal('agenda') }] : []),
+              { texto: 'Cancelar visita', peligro: true, hacer: () => setModal('cancelar') },
+            ]} />
+            {!informe && <button type="button" className="boton primario" onClick={() => setInforme(true)}>Registrar informe</button>}
+          </div>
+        )}
       </div>
-      {editable && (
-        <div className="acciones">
-          <button type="button" className="boton secundario chico" onClick={() => setModal('agenda')}>{m.tecnico ? 'Reprogramar o cambiar técnico' : 'Asignar técnico'}</button>
-          <button type="button" className="boton peligro chico" onClick={() => setModal('cancelar')}>Cancelar</button>
-          {!informe && <button type="button" className="boton primario chico" onClick={() => setInforme(true)}>Registrar como realizada</button>}
-        </div>
-      )}
       <Aviso tipo="ok">{aviso || avisoAlLlegar}</Aviso>
-      {m.estado === 'cancelada' && <p className="nota-peligro">Cancelada{m.motivo_cancelacion ? `: ${m.motivo_cancelacion}` : ''}.</p>}
 
-      <div className="grilla-3 arriba-alineado">
+      {m.estado === 'cancelada' ? (
+        <p className="aviso-linea mala"><span><strong>Visita cancelada.</strong> {m.motivo_cancelacion ?? ''}</span></p>
+      ) : m.estado === 'realizada' ? (
+        <p className="aviso-linea ok"><span><strong>Visita realizada{m.fecha_realizada ? ` el ${fechaCorta(m.fecha_realizada)}` : ''}.</strong> El cliente ya ve el informe en su portal.</span></p>
+      ) : !m.tecnico ? (
+        <p className="aviso-linea mala"><span><strong>Falta asignar un técnico.</strong> {cuando}.</span></p>
+      ) : atrasada ? (
+        <p className="aviso-linea mala"><span><strong>Esta visita quedó atrasada ({fechaCorta(m.fecha_programada)}).</strong> Si ya se hizo, registra el informe; si no, reprográmala.</span></p>
+      ) : (
+        <p className="aviso-linea alerta"><span><strong>{cuando} con {tecnicoCorto}.</strong> Cuando termine la visita, registra el informe para que el cliente lo vea.</span></p>
+      )}
+
+      <div className="visita-tarjetas">
         <section className="tarjeta">
-          <dl className="datos lineas">
-            <div><dt>Técnico</dt><dd>{m.tecnico ? `${m.tecnico}${m.tecnico_empresa ? ` · ${m.tecnico_empresa}` : ''}` : <span className="texto-malo">Sin asignar</span>}</dd></div>
-            <div><dt>Origen</dt><dd>{m.suscripcion ? <Link to={`/admin/suscripciones/${m.suscripcion_id}`}>{m.suscripcion} · {m.plan}{m.numero_en_plan && m.estado !== 'cancelada' && m.del_plan >= m.numero_en_plan ? ` (${m.numero_en_plan} de ${m.del_plan})` : ''}</Link> : 'Servicio aparte (sin suscripción)'}</dd></div>
-            {!m.suscripcion && <div><dt>Valor del servicio</dt><dd>{m.valor_servicio !== null ? pesos(m.valor_servicio) : 'Por definir'}</dd></div>}
-            {m.solicitud_id && <div><dt>Pedido del cliente</dt><dd><Link to={`/admin/solicitudes?id=${m.solicitud_id}`}>Ver pedido ›</Link></dd></div>}
-          </dl>
+          <span className="lab">Cuándo y quién</span>
+          <div className="visita-datos">
+            <div><span>Fecha</span><strong>{fecha ? DIA(fecha) : 'Sin fecha'}</strong></div>
+            <div><span>Hora</span><strong>{m.hora_inicio ? `${hora(m.hora_inicio)}${m.hora_fin ? ` a ${hora(m.hora_fin)}` : ''}` : '—'}</strong></div>
+            <div><span>Técnico</span>{m.tecnico ? <strong>{m.tecnico}{m.tecnico_empresa && m.tecnico_empresa !== 'ENINTI' ? ` · ${m.tecnico_empresa}` : ''}</strong> : <strong className="texto-malo">Sin asignar</strong>}</div>
+          </div>
         </section>
         <section className="tarjeta">
-          <dl className="datos lineas">
-            <div><dt>Dirección</dt><dd>{[m.direccion, m.localidad].filter(Boolean).join(', ')}</dd></div>
-            <div><dt>Teléfono</dt><dd>{m.cliente_telefono ? <a href={`tel:${m.cliente_telefono}`}>{m.cliente_telefono}</a> : '—'}</dd></div>
-            <div><dt>Equipos</dt><dd>{m.equipos_activos.length ? m.equipos_activos.map((e) => `${TIPOS_EQUIPO[e.tipo].toLowerCase()}${e.n > 1 ? ` (${e.n})` : ''}`).join(' · ') : 'Sin registrar'}</dd></div>
-          </dl>
-          {m.notas && <p className="nota-info"><span><strong>Notas:</strong> {m.notas}</span></p>}
+          <span className="lab">Dónde</span>
+          <div className="visita-datos">
+            <div><span>Dirección</span><Link to={`/admin/instalaciones/${m.instalacion_id}`}>{[m.direccion, m.localidad].filter(Boolean).join(', ') || m.instalacion_codigo} ›</Link></div>
+            <div><span>Teléfono</span>{m.cliente_telefono ? <a href={`tel:${m.cliente_telefono}`}>{m.cliente_telefono} ›</a> : <strong>—</strong>}</div>
+            <div><span>Equipos</span><strong>{m.equipos_activos.length ? m.equipos_activos.map((e) => `${e.n > 1 ? `${e.n} ` : ''}${TIPOS_EQUIPO[e.tipo].toLowerCase()}`).join(' · ') : 'Sin registrar'}</strong></div>
+          </div>
         </section>
-        {m.anterior ? (
-          <section className="tarjeta resumen">
-            <h3>Recomendación de la visita anterior</h3>
-            <p className="suave">{fechaCorta(m.anterior.fecha_realizada)}</p>
-            {m.anterior.recomendaciones && <p>{m.anterior.recomendaciones}</p>}
-            {m.anterior.requiere_inversion && <p><strong>Inversión recomendada:</strong> {m.anterior.detalle_inversion}</p>}
-          </section>
-        ) : <span />}
+        <section className="tarjeta">
+          <span className="lab">{m.suscripcion ? 'Plan' : 'Servicio'}</span>
+          <div className="visita-datos">
+            {m.suscripcion ? <>
+              <div><span>Plan</span><Link to={`/admin/suscripciones/${m.suscripcion_id}`}>{m.plan} ›</Link></div>
+              <div><span>Visita del año</span><strong>{m.numero_en_plan && m.estado !== 'cancelada' && m.del_plan >= m.numero_en_plan ? `${m.numero_en_plan} de ${m.del_plan}` : '—'}</strong></div>
+            </> : <>
+              <div><span>Tipo</span><strong>Servicio aparte</strong></div>
+              <div><span>Valor</span><strong>{m.valor_servicio !== null ? pesos(m.valor_servicio) : 'Por definir'}</strong></div>
+            </>}
+            {m.solicitud_id && <div><span>Pedido del cliente</span><Link to={`/admin/solicitudes?id=${m.solicitud_id}`}>Ver pedido ›</Link></div>}
+          </div>
+        </section>
+      </div>
+      <div className="visita-abajo">
+        <section className="tarjeta">
+          <span className="lab">Notas para el técnico</span>
+          <p className="visita-nota">{m.notas || <span className="suave">Sin notas.</span>}</p>
+        </section>
+        <section className="tarjeta">
+          <span className="lab">Visita anterior</span>
+          {m.anterior ? <>
+            <p className="visita-nota"><strong>{fechaCorta(m.anterior.fecha_realizada)}</strong>{m.anterior.recomendaciones ? ` · ${m.anterior.recomendaciones}` : ''}</p>
+            {m.anterior.requiere_inversion && <p className="visita-nota"><strong>Inversión recomendada:</strong> {m.anterior.detalle_inversion}</p>}
+          </> : <p className="visita-nota suave">Es la primera visita.</p>}
+        </section>
       </div>
 
       {mostrarInforme && op && <Informe m={m} op={op} editable={m.estado !== 'cancelada'} cerrar={() => setInforme(false)} listo={listo} />}
 
       {modal === 'agenda' && op && <Agenda m={m} op={op} cerrar={() => setModal(null)} listo={() => listo('Mantención actualizada')} />}
       {modal === 'cancelar' && (
-        <PedirTexto titulo="Cancelar mantención" etiqueta="Motivo de la cancelación" boton="Cancelar mantención" peligro largo
-          nota="La mantención no se borra: queda cancelada con su motivo en el historial de la instalación."
-          cerrar={() => setModal(null)} enviar={async (t) => { await api(`/admin/mantenciones/${m.id}/cancelar`, { method: 'POST', body: { motivo: t } }); listo('Mantención cancelada'); }} />
+        <PedirTexto titulo="Cancelar visita" etiqueta="Motivo de la cancelación" boton="Cancelar visita" peligro largo
+          nota="La visita no se borra: queda cancelada con su motivo en el historial de la instalación. El cliente verá el aviso."
+          cerrar={() => setModal(null)} enviar={async (t) => { await api(`/admin/mantenciones/${m.id}/cancelar`, { method: 'POST', body: { motivo: t } }); listo('Visita cancelada'); }} />
       )}
     </>
+  );
+}
+
+// Botón "⋯" con las acciones menos usadas (maqueta A)
+function MenuMas({ opciones }: { opciones: { texto: string; peligro?: boolean; hacer: () => void }[] }) {
+  const [abierto, setAbierto] = useState(false);
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: MouseEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false); };
+    document.addEventListener('mousedown', fuera); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', esc); };
+  }, [abierto]);
+  return (
+    <div className="menu-mas" ref={caja}>
+      <button type="button" className="boton secundario menu-mas-boton" aria-label="Más acciones" aria-expanded={abierto} aria-haspopup="menu" onClick={() => setAbierto(!abierto)}><MoreHorizontal size={18} /></button>
+      {abierto && (
+        <div className="menu-mas-lista" role="menu">
+          {opciones.map((o) => <button key={o.texto} type="button" role="menuitem" className={o.peligro ? 'peligro' : ''} onClick={() => { setAbierto(false); o.hacer(); }}>{o.texto}</button>)}
+        </div>
+      )}
+    </div>
   );
 }
 
