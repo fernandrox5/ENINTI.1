@@ -305,7 +305,7 @@ export function CamposInstalacion({ f, c, setF, op, codigo }: {
         {op?.localidades.map((l) => <option key={l.id} value={l.id}>{l.nombre} ({l.comuna})</option>)}
       </Selector>
       <Campo etiqueta="Fecha de instalación" type="date" value={f.fecha_instalacion} onChange={c('fecha_instalacion')} />
-      <Campo etiqueta="Potencia (kWp)" type="number" step="0.01" min="0" value={f.potencia_kwp} onChange={c('potencia_kwp')} />
+      <Campo etiqueta="Potencia (kWp)" type="number" step="0.01" min="0" max="10000" value={f.potencia_kwp} onChange={c('potencia_kwp')} />
       <Selector etiqueta="Tipo de sistema" value={f.tipo_sistema} onChange={c('tipo_sistema')}>
         <option value="">Sin indicar</option>
         {Object.entries(SISTEMAS_LARGO).map(([v, t]) => <option key={v} value={v}>{t}</option>)}

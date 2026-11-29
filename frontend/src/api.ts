@@ -13,28 +13,46 @@ export interface Sesion {
   token: string;
   refresh_token: string;
   usuario: Usuario;
+  /** Con "Recordar sesión": momento (ms) en que vence; después hay que ingresar de nuevo */
+  expira?: number;
 }
 
 // En desarrollo la API va por el proxy de Vite; en producción, VITE_API_URL apunta al backend
 const BASE = `${import.meta.env.VITE_API_URL ?? ''}/api`;
 const CLAVE = 'syntia_sesion';
+/** Días que dura la sesión con "Recordar sesión" */
+export const DIAS_RECORDAR = 15;
+const DURACION = DIAS_RECORDAR * 24 * 60 * 60 * 1000;
 
-// "Recordarme": la sesión se guarda en localStorage; si no, solo dura mientras la pestaña esté abierta
-export function leerSesion(): Sesion | null {
+// "Recordar sesión": se guarda en localStorage por 15 días; si no, solo dura mientras la pestaña esté abierta
+export function leerSesion(ahora = Date.now()): Sesion | null {
   try {
     const guardada = localStorage.getItem(CLAVE) ?? sessionStorage.getItem(CLAVE);
-    return guardada ? (JSON.parse(guardada) as Sesion) : null;
+    if (!guardada) return null;
+    const sesion = JSON.parse(guardada) as Sesion;
+    if (!sesion?.token || !sesion.usuario) return null;
+    // Vencida: se borra y hay que volver a ingresar
+    if (sesion.expira && ahora > sesion.expira) {
+      localStorage.removeItem(CLAVE);
+      sessionStorage.removeItem(CLAVE);
+      return null;
+    }
+    return sesion;
   } catch {
     return null;
   }
 }
 
-export function guardarSesion(sesion: Sesion | null, recordar?: boolean) {
+export function guardarSesion(sesion: Sesion | null, recordar?: boolean, ahora = Date.now()) {
   try {
     const enLocal = recordar ?? localStorage.getItem(CLAVE) !== null;
+    // Al renovar el token se mantiene el vencimiento original (los 15 días se cuentan desde que ingresó)
+    const anterior = recordar === undefined ? leerSesion(ahora) : null;
     localStorage.removeItem(CLAVE);
     sessionStorage.removeItem(CLAVE);
-    if (sesion) (enLocal ? localStorage : sessionStorage).setItem(CLAVE, JSON.stringify(sesion));
+    if (!sesion) return;
+    if (enLocal) localStorage.setItem(CLAVE, JSON.stringify({ ...sesion, expira: anterior?.expira ?? sesion.expira ?? ahora + DURACION }));
+    else sessionStorage.setItem(CLAVE, JSON.stringify({ ...sesion, expira: undefined }));
   } catch {
     /* sin almacenamiento disponible: la sesión dura solo mientras la página esté abierta */
   }

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { api } from '../../api';
 import { Aviso, Campo, Volver } from '../../componentes';
+import MarcoIngreso from './MarcoIngreso';
 
 export default function Recuperar() {
   const navegar = useNavigate();
@@ -27,7 +28,7 @@ export default function Recuperar() {
   };
 
   return (
-    <main className="acceso-pagina">
+    <MarcoIngreso>
       <Volver a="/login" />
       <form className="acceso-form" onSubmit={enviar} noValidate>
         <span className="icono-cuadro"><Lock size={24} /></span>
@@ -37,6 +38,6 @@ export default function Recuperar() {
         <Aviso>{error}</Aviso>
         <button className="boton primario" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar enlace'}</button>
       </form>
-    </main>
+    </MarcoIngreso>
   );
 }

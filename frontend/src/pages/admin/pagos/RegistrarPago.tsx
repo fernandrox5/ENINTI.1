@@ -143,8 +143,8 @@ function Formulario({ susId, otro }: { susId: string; otro: () => void }) {
             {MEDIOS_MANUALES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </Selector>
           <Campo etiqueta="Fecha del pago" type="date" max={hoyISO()} value={f.fecha_pago} onChange={(e) => setF({ ...f, fecha_pago: e.target.value })} />
-          <Campo etiqueta="Monto recibido por mes" type="number" min="1" value={f.monto_periodo} onChange={(e) => setF({ ...f, monto_periodo: e.target.value })}
-            ayuda={`El plan cobra ${pesos(d.monto_pactado)} ${FRECUENCIAS[d.frecuencia_pago]}`} accion={<span className="suave">CLP</span>} />
+          <Campo etiqueta="Monto recibido por mes" monto value={f.monto_periodo} onChange={(e) => setF({ ...f, monto_periodo: e.target.value })}
+            ayuda={`El plan cobra ${pesos(d.monto_pactado)} ${FRECUENCIAS[d.frecuencia_pago]}`} />
           <Campo etiqueta={f.medio_pago === 'efectivo' ? 'N° de recibo (opcional)' : 'N° de operación (opcional)'} placeholder="Ej: 00123" value={f.referencia} onChange={(e) => setF({ ...f, referencia: e.target.value })} />
           <div className="completo"><Campo etiqueta="Nota (opcional)" placeholder="Ej: pagó en la oficina" value={f.observaciones} onChange={(e) => setF({ ...f, observaciones: e.target.value })} /></div>
         </div>

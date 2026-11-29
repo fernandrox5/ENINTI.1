@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Mail } from 'lucide-react';
 import { api } from '../../api';
 import { Aviso, Volver } from '../../componentes';
+import MarcoIngreso from './MarcoIngreso';
 
 // Abre la bandeja del proveedor más común según el dominio del correo
 function bandeja(correo: string) {
@@ -36,7 +37,7 @@ export default function RevisaCorreo({ tipo }: { tipo: 'acceso' | 'recuperar' })
   const url = bandeja(correo);
 
   return (
-    <main className="acceso-pagina">
+    <MarcoIngreso>
       <Volver a={volver} />
       <div className="revisa-correo">
         <span className="icono-circulo"><Mail size={40} /></span>
@@ -57,6 +58,6 @@ export default function RevisaCorreo({ tipo }: { tipo: 'acceso' | 'recuperar' })
         <button type="button" className="boton suave" onClick={reenviar} disabled={enviando}>{enviando ? 'Enviando…' : 'Reenviar correo'}</button>
         <Link to="/login" className="enlace centrado">Volver al ingreso</Link>
       </div>
-    </main>
+    </MarcoIngreso>
   );
 }

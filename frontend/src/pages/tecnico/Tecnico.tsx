@@ -257,7 +257,7 @@ function Informe({ v, listo }: { v: Detalle; listo: () => void }) {
       <AreaTexto etiqueta="Recomendaciones (opcional)" placeholder="Cambiar la batería antes de marzo." value={f.recomendaciones} onChange={c('recomendaciones')} />
       <label className="check"><input type="checkbox" checked={f.requiere_inversion} onChange={(e) => setF({ ...f, requiere_inversion: e.target.checked })} /> <span><strong>Requiere inversión</strong> (el cliente recibe un aviso para pedir cotización)</span></label>
       {f.requiere_inversion && <Campo etiqueta="Detalle de la inversión" placeholder="Reemplazo de batería" value={f.detalle_inversion} onChange={c('detalle_inversion')} />}
-      <Campo etiqueta="Costo adicional en repuestos (opcional)" type="number" min="0" inputMode="numeric" value={f.costo_adicional} onChange={c('costo_adicional')} />
+      <Campo etiqueta="Costo adicional en repuestos (opcional)" monto value={f.costo_adicional} onChange={c('costo_adicional')} />
       <label className="archivo camara">
         <Camera size={22} />
         <input type="file" accept="image/*" capture="environment" multiple onChange={(e) => setFotos([...fotos, ...(e.target.files ?? [])])} />

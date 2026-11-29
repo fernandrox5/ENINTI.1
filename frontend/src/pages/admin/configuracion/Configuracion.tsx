@@ -150,13 +150,13 @@ function EditarPlan({ plan, cerrar, listo }: { plan: Plan | null; cerrar: () => 
     <Modal titulo={plan ? `Editar ${plan.nombre}` : 'Nuevo plan'} cerrar={cerrar} ancho={640}>
       <form className="formulario dos" onSubmit={enviar} noValidate>
         <div className="completo"><Campo etiqueta="Nombre" placeholder="Plan Plus" value={f.nombre} onChange={c('nombre')} /></div>
-        <Campo etiqueta="Monto" type="number" min="0" value={f.monto_clp} onChange={c('monto_clp')} />
+        <Campo etiqueta="Monto" monto value={f.monto_clp} onChange={c('monto_clp')} />
         <Selector etiqueta="Se cobra" value={f.frecuencia_pago} onChange={c('frecuencia_pago')}>
           {Object.entries(COBRO).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
         </Selector>
         <Campo etiqueta="Mantenciones al año" type="number" min="0" max="12" value={f.mantenciones_por_anio} onChange={c('mantenciones_por_anio')} />
         <Campo etiqueta="Duración (meses)" type="number" min="1" max="60" value={f.duracion_meses} onChange={c('duracion_meses')} />
-        <Campo etiqueta="Respuesta a emergencias (horas, opcional)" type="number" min="1" value={f.tiempo_respuesta_horas} onChange={c('tiempo_respuesta_horas')} />
+        <Campo etiqueta="Respuesta a emergencias (horas, opcional)" type="number" min="1" max="720" value={f.tiempo_respuesta_horas} onChange={c('tiempo_respuesta_horas')} />
         <label className="check centrar-vertical"><input type="checkbox" checked={f.incluye_reposicion_equipos} onChange={(e) => setF({ ...f, incluye_reposicion_equipos: e.target.checked })} /> <span>Incluye reposición de equipos</span></label>
         <div className="completo"><AreaTexto etiqueta="Descripción para el cliente (opcional)" value={f.descripcion} onChange={c('descripcion')} /></div>
         <div className="completo"><Aviso>{error}</Aviso></div>

@@ -277,7 +277,7 @@ function Informe({ m, op, editable, cerrar, listo }: { m: Detalle; op: OpcionesM
           <Link to={`/admin/instalaciones/${m.instalacion_id}/reemplazar?mantencion=${m.id}`} className="boton primario mini">Registrar reemplazo de equipo ›</Link>
         </div>
       </div>
-      <Campo etiqueta="Costo adicional (repuestos u otros, opcional)" type="number" min="0" value={f.costo_adicional} onChange={c('costo_adicional')} />
+      <Campo etiqueta="Costo adicional (repuestos u otros, opcional)" monto value={f.costo_adicional} onChange={c('costo_adicional')} />
       <label className="archivo">
         <Upload size={20} />
         <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={(e) => setArchivos([...(e.target.files ?? [])])} />

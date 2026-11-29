@@ -8,6 +8,7 @@ import admin from './routes/admin/index.js';
 import portal from './routes/portal/index.js';
 import tecnico from './routes/tecnico/index.js';
 import { autenticar, permitir } from './middleware/auth.js';
+import { limites } from './middleware/limites.js';
 import { ErrorHttp } from './utils/validar.js';
 import { pool } from './config/db.js';
 
@@ -17,7 +18,9 @@ const app = express();
 const origenes = (process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
 if (origenes.length) app.use(cors({ origin: origenes }));
 
-app.use(express.json());
+app.use(express.json({ limit: '200kb' }));
+// Largo de textos, rangos de números y fechas válidas en todo lo que llega (middleware/limites.js)
+app.use('/api', limites);
 
 app.use('/api/health', health);
 // Datos de contacto de ENINTI para el portal y la página de ingreso (públicos)
@@ -43,6 +46,9 @@ app.use((err, req, res, next) => {
   if (err instanceof ErrorHttp) return res.status(err.status).json({ error: err.message });
   if (err.code === 'P0001') return res.status(400).json({ error: err.message });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Datos mal formados' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Lo que enviaste es demasiado grande' });
+  // Valores que no calzan con la columna (número enorme, texto donde va un número, fecha imposible)
+  if (['22P02', '22003', '22007', '22008', '22001'].includes(err.code)) return res.status(400).json({ error: 'Algún dato no tiene el formato correcto' });
   console.error(err);
   res.status(500).json({ error: 'Ocurrió un error en el servidor' });
 });

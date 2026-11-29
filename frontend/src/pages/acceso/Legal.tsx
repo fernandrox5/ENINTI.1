@@ -1,5 +1,6 @@
 // Términos de uso y política de privacidad (texto base del prototipo; ENINTI debe validarlo)
 import { Volver } from '../../componentes';
+import MarcoIngreso from './MarcoIngreso';
 
 const TEXTOS = {
   terminos: {
@@ -30,11 +31,11 @@ const TEXTOS = {
 export default function Legal({ tipo }: { tipo: keyof typeof TEXTOS }) {
   const t = TEXTOS[tipo];
   return (
-    <main className="acceso-pagina legal">
+    <MarcoIngreso ancho>
       <Volver />
       <h1 className="acceso-titulo">{t.titulo}</h1>
       <ol>{t.puntos.map((p) => <li key={p}>{p}</li>)}</ol>
       <p className="suave">Versión v1 · Texto de prueba del prototipo, sujeto a validación de ENINTI.</p>
-    </main>
+    </MarcoIngreso>
   );
 }

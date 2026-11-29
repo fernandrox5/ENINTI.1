@@ -210,7 +210,7 @@ export function NuevaMantencion({ op, instalacion, fecha, solicitud, tipoInicial
           {op.tecnicos.map((t) => <option key={t.id} value={t.id}>{t.nombre}{t.empresa ? ` · ${t.empresa}` : ''}</option>)}
         </Selector>
         {i && !i.suscripcion_id
-          ? <Campo etiqueta="Valor del servicio (opcional)" type="number" min="0" value={f.valor_servicio} onChange={(e) => setF({ ...f, valor_servicio: e.target.value })} />
+          ? <Campo etiqueta="Valor del servicio (opcional)" monto value={f.valor_servicio} onChange={(e) => setF({ ...f, valor_servicio: e.target.value })} />
           : <span />}
         <div className="completo"><AreaTexto etiqueta="Notas para el técnico (opcional)" placeholder="Acceso por el portón lateral, llamar antes de llegar" value={f.notas} onChange={(e) => setF({ ...f, notas: e.target.value })} /></div>
         {i && (

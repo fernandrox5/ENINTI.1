@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { KeyRound } from 'lucide-react';
 import { api } from '../../api';
 import { Aviso, Campo, Volver } from '../../componentes';
+import MarcoIngreso from './MarcoIngreso';
 
 export default function PedirAcceso() {
   const navegar = useNavigate();
@@ -28,7 +29,7 @@ export default function PedirAcceso() {
   };
 
   return (
-    <main className="acceso-pagina">
+    <MarcoIngreso>
       <Volver a="/login" />
       <form className="acceso-form" onSubmit={enviar} noValidate>
         <span className="icono-cuadro"><KeyRound size={24} /></span>
@@ -41,6 +42,6 @@ export default function PedirAcceso() {
         <button className="boton primario" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar enlace'}</button>
         <p className="acceso-pie">¿Ya tienes cuenta? <Link to="/login">Ingresar</Link></p>
       </form>
-    </main>
+    </MarcoIngreso>
   );
 }

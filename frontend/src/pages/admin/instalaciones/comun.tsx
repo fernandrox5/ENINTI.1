@@ -60,14 +60,14 @@ export function CamposEquipo({ e, cambiar, fijarTipo }: { e: DatosEquipo; cambia
       </Selector>
       <Campo etiqueta="Modelo o descripción" placeholder={esBateria ? 'Litio 5,1 kWh' : 'Monocristalino 450 W'} value={e.modelo} onChange={c('modelo')} />
       <Campo etiqueta="Marca" value={e.marca} onChange={c('marca')} />
-      <Campo etiqueta="Cantidad" type="number" min="1" value={e.cantidad} onChange={c('cantidad')} />
+      <Campo etiqueta="Cantidad" type="number" min="1" max="10000" value={e.cantidad} onChange={c('cantidad')} />
       {esBateria
-        ? <Campo etiqueta="Capacidad (kWh)" type="number" step="0.1" min="0" value={e.capacidad_kwh} onChange={c('capacidad_kwh')} />
-        : <Campo etiqueta="Potencia unitaria (W)" type="number" min="0" value={e.potencia_unitaria_w} onChange={c('potencia_unitaria_w')} />}
+        ? <Campo etiqueta="Capacidad (kWh)" type="number" step="0.1" min="0" max="10000" value={e.capacidad_kwh} onChange={c('capacidad_kwh')} />
+        : <Campo etiqueta="Potencia unitaria (W)" type="number" min="0" max="100000" value={e.potencia_unitaria_w} onChange={c('potencia_unitaria_w')} />}
       <Campo etiqueta="N° de serie" value={e.numero_serie} onChange={c('numero_serie')} />
       <Campo etiqueta="Fecha de instalación" type="date" value={e.fecha_instalacion} onChange={c('fecha_instalacion')} />
       <Campo etiqueta="Garantía hasta" type="date" value={e.garantia_hasta} onChange={c('garantia_hasta')} />
-      <Campo etiqueta="Vida útil (años)" type="number" min="1" value={e.vida_util_anios} onChange={c('vida_util_anios')} />
+      <Campo etiqueta="Vida útil (años)" type="number" min="1" max="50" ayuda="Entre 1 y 50 años" value={e.vida_util_anios} onChange={c('vida_util_anios')} />
     </div>
   );
 }

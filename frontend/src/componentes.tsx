@@ -93,12 +93,25 @@ function Etiquetado({ id, etiqueta }: { id: string; etiqueta: string }) {
   const opcional = etiqueta.match(/^(.*?)\s*\((opcional[^)]*)\)\s*$/i);
   return <label htmlFor={id}>{opcional ? <>{opcional[1]} <em>({opcional[2]})</em></> : etiqueta}</label>;
 }
-export function Campo({ etiqueta, ayuda, error, accion, ...input }: CampoProps & InputHTMLAttributes<HTMLInputElement>) {
+// Largo máximo por tipo de campo (los mismos límites que revisa la API)
+const LARGO: Record<string, number> = { email: 60, tel: 20, password: 128, search: 100, text: 200 };
+const conPuntos = (digitos: string) => (digitos ? Number(digitos).toLocaleString('es-CL') : '');
+export function Campo({ etiqueta, ayuda, error, accion, monto, ...input }: CampoProps & { monto?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
   const id = useId();
+  const maxLength = input.maxLength ?? (input.type === 'number' || input.type === 'date' || input.type === 'time' ? undefined : LARGO[input.type ?? 'text'] ?? 200);
+  // Montos en pesos: se escriben con puntos de miles ("15.000") y se guardan solo los dígitos
+  const props = monto ? {
+    ...input, type: 'text', inputMode: 'numeric' as const, maxLength: 11,
+    value: conPuntos(String(input.value ?? '').replace(/\D/g, '')),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const digitos = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9);
+      input.onChange?.({ ...e, target: { ...e.target, value: digitos } } as React.ChangeEvent<HTMLInputElement>);
+    },
+  } : { ...input, maxLength };
   return (
     <div className={`campo-flotante ${error ? 'con-error' : ''}`}>
       <Etiquetado id={id} etiqueta={etiqueta} />
-      <span className="campo-caja"><input id={id} aria-invalid={error ? true : undefined} {...input} />{accion && <span className="campo-accion">{accion}</span>}</span>
+      <span className="campo-caja">{monto && <span className="campo-pre">$</span>}<input id={id} aria-invalid={error ? true : undefined} {...props} />{accion && <span className="campo-accion">{accion}</span>}</span>
       {(error || ayuda) && <small className={error ? 'error' : ''}>{error || ayuda}</small>}
     </div>
   );
@@ -120,7 +133,7 @@ export function AreaTexto({ etiqueta, ayuda, ...area }: CampoProps & TextareaHTM
   return (
     <div className="campo-flotante">
       <Etiquetado id={id} etiqueta={etiqueta} />
-      <span className="campo-caja"><textarea id={id} rows={3} {...area} /></span>
+      <span className="campo-caja"><textarea id={id} rows={3} maxLength={area.maxLength ?? 2000} {...area} /></span>
       {ayuda && <small>{ayuda}</small>}
     </div>
   );

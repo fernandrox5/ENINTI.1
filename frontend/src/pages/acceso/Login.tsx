@@ -73,7 +73,7 @@ export default function Login() {
           <div className="ingreso-opciones">
             <label className="check">
               <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
-              <span>Recordar sesión</span>
+              <span>Recordar sesión por 15 días</span>
             </label>
             <Link to="/recuperar" className="ingreso-enlace">Recuperar contraseña</Link>
           </div>

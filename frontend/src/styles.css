@@ -1655,3 +1655,18 @@ a:hover { color: var(--dorado); }
 .resumen-alta dd { margin: 0; font-weight: 500; }
 @media (max-width: 760px) { .resumen-alta section, .resumen-alta dl > div { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
 .resumen-alta dd .etiqueta, .cliente-elegido-datos .etiqueta { white-space: normal; }
+/* ---------- Pantallas de acceso dentro del marco del inicio de sesión ---------- */
+.acceso-tarjeta { display: flex; flex-direction: column; gap: 18px; }
+.acceso-tarjeta.ancha { max-width: 720px; width: 100%; }
+.acceso-tarjeta .volver { align-self: flex-start; margin: 0; }
+.acceso-tarjeta .acceso-form { display: flex; flex-direction: column; gap: 16px; max-width: none; padding: 0; }
+.acceso-tarjeta .icono-cuadro { align-self: center; width: 52px; height: 52px; border-radius: 14px; background: var(--amarillo-claro); color: var(--dorado); }
+.acceso-tarjeta .acceso-titulo { font-size: 22px; text-align: center; margin: 0; }
+.acceso-tarjeta .acceso-texto { font-size: 14px; text-align: center; color: var(--texto-2); margin: 0; line-height: 1.5; }
+.acceso-tarjeta .boton { width: 100%; }
+.acceso-tarjeta .acceso-pie { text-align: center; font-size: 13px; color: var(--texto-2); margin: 0; }
+.acceso-tarjeta .acceso-pie a { color: var(--dorado); font-weight: 600; text-decoration: none; }
+.acceso-tarjeta.ancha h1 { font-size: 24px; text-align: left; }
+.acceso-tarjeta.ancha ol, .acceso-tarjeta.ancha ul { font-size: 14px; line-height: 1.6; color: var(--texto-2); padding-left: 20px; display: grid; gap: 10px; }
+.acceso-tarjeta.ancha p { font-size: 13px; }
+.campo-pre { padding-left: 12px; color: var(--gris); font-size: 14px; }

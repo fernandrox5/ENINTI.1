@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { api, type Sesion } from '../../api';
 import { useSesion } from '../../sesion';
 import { Aviso, CampoContrasena, Marca } from '../../componentes';
+import MarcoIngreso from './MarcoIngreso';
 
 export default function Activar() {
   const [params] = useSearchParams();
@@ -37,16 +38,16 @@ export default function Activar() {
 
   if (!token) {
     return (
-      <main className="acceso-pagina">
+      <MarcoIngreso>
         <Marca />
         <Aviso>El enlace no es válido.</Aviso>
         <Link to="/acceso" className="boton primario">Pedir un enlace nuevo</Link>
-      </main>
+      </MarcoIngreso>
     );
   }
 
   return (
-    <main className="acceso-pagina">
+    <MarcoIngreso>
       <Marca />
       <form className="acceso-form" onSubmit={enviar} noValidate>
         <h1 className="acceso-titulo">Activa tu cuenta</h1>
@@ -61,6 +62,6 @@ export default function Activar() {
           : <button className="boton primario" disabled={enviando}>{enviando ? 'Activando…' : 'Activar y entrar'}</button>}
         <p className="acceso-pie suave">Al activar tu cuenta aceptas los <Link to="/terminos" target="_blank">Términos de uso</Link> y la <Link to="/privacidad" target="_blank">Política de privacidad</Link>.</p>
       </form>
-    </main>
+    </MarcoIngreso>
   );
 }

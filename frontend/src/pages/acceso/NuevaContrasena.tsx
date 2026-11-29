@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { api } from '../../api';
 import { Aviso, CampoContrasena, Volver } from '../../componentes';
+import MarcoIngreso from './MarcoIngreso';
 
 export default function NuevaContrasena() {
   const [params] = useSearchParams();
@@ -32,16 +33,16 @@ export default function NuevaContrasena() {
 
   if (!token) {
     return (
-      <main className="acceso-pagina">
+      <MarcoIngreso>
         <Volver a="/login" />
         <Aviso>El enlace no es válido. Pide uno nuevo.</Aviso>
         <Link to="/recuperar" className="boton primario">Pedir un enlace nuevo</Link>
-      </main>
+      </MarcoIngreso>
     );
   }
 
   return (
-    <main className="acceso-pagina">
+    <MarcoIngreso>
       <Volver a="/login" />
       <form className="acceso-form" onSubmit={enviar} noValidate>
         <h1 className="acceso-titulo">Crea una nueva contraseña</h1>
@@ -54,6 +55,6 @@ export default function NuevaContrasena() {
         <button className="boton primario" disabled={enviando}>{enviando ? 'Guardando…' : 'Guardar contraseña'}</button>
         <p className="acceso-pie suave">Después de guardar vuelves a Ingresar.</p>
       </form>
-    </main>
+    </MarcoIngreso>
   );
 }
