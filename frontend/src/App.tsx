@@ -1,3 +1,4 @@
+import { Avisos } from './avisos';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SesionProvider, ConSesion, SoloRol } from './sesion';
 import Login from './pages/acceso/Login';
@@ -41,6 +42,7 @@ export default function App() {
   return (
     <SesionProvider>
       <BrowserRouter>
+        <Avisos />
         <Routes>
           {/* Acceso (T-19): ingreso, acceso por invitación y recuperación */}
           <Route path="/login" element={<Login />} />

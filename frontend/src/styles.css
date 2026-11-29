@@ -1449,3 +1449,24 @@ a:hover { color: var(--dorado); }
 .aviso-portal.alerta .aviso-icono, .portal-barra a.activo .icono { background: var(--amarillo-claro); }
 .calendario-celda.hoy .calendario-numero { background: var(--amarillo-claro); color: var(--dorado); }
 .menu-usuario .panel-usuario { cursor: default; display: inline-flex; }
+/* ---------- Avisos flotantes después de una acción (estilo A · oscuro) ---------- */
+.avisos { position: fixed; right: 24px; bottom: 24px; z-index: 60; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.aviso-flotante {
+  pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(400px, calc(100vw - 32px));
+  background: var(--texto); color: #fff; border-radius: 12px; padding: 12px 12px 12px 16px; font-size: 14px; line-height: 1.4;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); animation: aviso-entra 0.2s ease-out;
+}
+.aviso-flotante > svg { flex: none; }
+.aviso-flotante.ok > svg { color: #6fd39a; }
+.aviso-flotante.error > svg { color: #ff8a80; }
+.aviso-flotante.atencion > svg { color: var(--amarillo); }
+.aviso-flotante.proceso > svg { color: #8db8f2; }
+.aviso-flotante-texto { flex: 1; min-width: 0; }
+.aviso-flotante-texto small { display: block; color: #b9c1c7; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aviso-flotante-accion { background: none; border: 0; color: var(--amarillo); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; padding: 6px 4px; }
+.aviso-flotante-cerrar { background: none; border: 0; color: #8a949c; cursor: pointer; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.aviso-flotante-cerrar:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+@keyframes aviso-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .aviso-flotante { animation: none; } }
+/* En el celular va abajo al centro, encima de la barra inferior del portal y del técnico */
+@media (max-width: 760px) { .avisos { left: 16px; right: 16px; bottom: 84px; align-items: center; } }

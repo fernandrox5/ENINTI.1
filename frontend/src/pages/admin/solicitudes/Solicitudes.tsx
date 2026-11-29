@@ -3,7 +3,7 @@
 // y el historial. "Agregar solicitud" es para los pedidos que llegan por teléfono o WhatsApp.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Phone, Plus, Search } from 'lucide-react';
+import { Phone, Plus, Search } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
 import { AreaTexto, Aviso, Cargando, Etiqueta, Modal, Selector, Vacio, type Tono } from '../../../componentes';
@@ -86,7 +86,7 @@ export default function Solicitudes() {
           <Plus size={18} aria-hidden="true" /> Agregar solicitud
         </button>
       </div>
-      {aviso && <p className="aviso-linea ok" role="status"><Check size={18} aria-hidden="true" /> <span>{aviso}</span></p>}
+      <Aviso tipo="ok">{aviso}</Aviso>
       <Aviso>{error}</Aviso>
       {cargando && !datos ? <Cargando /> : datos && (datos.solicitudes.length === 0 && !idSel ? <Vacio>{vacio[vista]}</Vacio> : (
         <div className="solicitudes-cuerpo">

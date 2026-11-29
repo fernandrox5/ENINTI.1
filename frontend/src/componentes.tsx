@@ -1,5 +1,6 @@
 // Componentes de interfaz comunes (estilo de los mockups de Syntia)
 import { Component, useEffect, useId, useState, type ReactNode, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { avisar } from './avisos';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, CalendarDays, Check, ChevronLeft, Clock, Loader2, MinusCircle, X, type LucideIcon } from 'lucide-react';
 
@@ -130,7 +131,10 @@ export function CampoContrasena(props: Omit<CampoProps, 'accion'> & InputHTMLAtt
 }
 
 export function Aviso({ tipo = 'error', children }: { tipo?: 'error' | 'ok' | 'info'; children: ReactNode }) {
-  if (!children) return null;
+  // Los avisos de éxito con texto salen flotando abajo a la derecha (ver avisos.tsx)
+  const flotante = tipo === 'ok' && typeof children === 'string' && children !== '';
+  useEffect(() => { if (flotante) avisar(children as string); }, [flotante, children]);
+  if (!children || flotante) return null;
   return <p className={`aviso aviso-${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>{children}</p>;
 }
 

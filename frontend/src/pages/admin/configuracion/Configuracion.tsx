@@ -189,7 +189,7 @@ function Tecnicos() {
     <>
       <Cabecera titulo="Técnicos" sub="Quienes hacen las visitas e instalaciones."
         accion={<button type="button" className="boton primario" onClick={() => setEditar('nuevo')}><Plus size={16} /> Agregar técnico</button>} />
-      {aviso && <p className="aviso-linea ok" role="status"><span>{aviso}</span></p>}
+      <Aviso tipo="ok">{aviso}</Aviso>
       <Aviso>{falla}</Aviso>
       {!datos ? (error ? <Aviso>{error}</Aviso> : <Cargando />) : datos.length === 0 ? <Vacio>Aún no hay técnicos.</Vacio> : (
         <div className="tabla"><table>

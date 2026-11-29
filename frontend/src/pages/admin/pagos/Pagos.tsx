@@ -2,8 +2,9 @@
 // historial y tarjetas inscritas. Todo lo que cobra Flow aparece aquí sin entrar a Flow.
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Check, CreditCard, Download, Plus, RefreshCw, Search } from 'lucide-react';
+import { CreditCard, Download, Plus, RefreshCw, Search } from 'lucide-react';
 import { api, descargar } from '../../../api';
+import { avisar } from '../../../avisos';
 import { useDatos } from '../../../useDatos';
 import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Vacio, type Tono } from '../../../componentes';
 import { MEDIOS, fechaCorta, hoyISO, mes, pesos } from '../../../formato';
@@ -77,7 +78,7 @@ export default function Pagos() {
             <span className="kpi-enlace">Comprobantes</span></button>
         </section>
       )}
-      {aviso && <p className="aviso-linea ok" role="status"><Check size={18} aria-hidden="true" /> <span>{aviso}</span></p>}
+      <Aviso tipo="ok">{aviso}</Aviso>
       <div className="barra-acciones">
         <p className="suave" style={{ margin: 0, fontSize: 13, maxWidth: 560 }}>
           {r && !r.automaticos
@@ -108,7 +109,7 @@ function PagosDelMes({ mesSel, setMesSel, resumen, version, listo }: { mesSel: s
   const [descargando, setDescargando] = useState(false);
   const excel = async () => {
     setDescargando(true);
-    try { await descargar(`/admin/pagos/excel?mes=${mesSel}`, `pagos-${mesSel}.csv`); } catch (e) { window.alert((e as Error).message); } finally { setDescargando(false); }
+    try { await descargar(`/admin/pagos/excel?mes=${mesSel}`, `pagos-${mesSel}.csv`); } catch (e) { avisar((e as Error).message, { tipo: 'error' }); } finally { setDescargando(false); }
   };
   return (
     <>

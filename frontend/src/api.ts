@@ -1,3 +1,4 @@
+import { avisar } from './avisos';
 // Cliente HTTP de la API: agrega el token de Supabase, lo renueva cuando expira
 // y convierte los errores en mensajes legibles.
 export type Rol = 'admin' | 'cliente' | 'tecnico';
@@ -110,4 +111,5 @@ export async function descargar(ruta: string, nombre: string) {
   const a = Object.assign(document.createElement('a'), { href: url, download: nombre });
   a.click();
   URL.revokeObjectURL(url);
+  avisar(/\.(xlsx|csv)$/i.test(nombre) ? 'Excel descargado' : 'Archivo descargado', { sub: nombre });
 }
