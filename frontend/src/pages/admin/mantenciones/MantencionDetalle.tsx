@@ -72,7 +72,7 @@ export default function MantencionDetalle() {
         <section className="tarjeta">
           <dl className="datos lineas">
             <div><dt>Técnico</dt><dd>{m.tecnico ? `${m.tecnico}${m.tecnico_empresa ? ` · ${m.tecnico_empresa}` : ''}` : <span className="texto-malo">Sin asignar</span>}</dd></div>
-            <div><dt>Origen</dt><dd>{m.suscripcion ? <Link to={`/admin/suscripciones/${m.suscripcion_id}`}>{m.suscripcion} · {m.plan}{m.numero_en_plan ? ` (${m.numero_en_plan} de ${m.del_plan})` : ''}</Link> : 'Servicio aparte (sin suscripción)'}</dd></div>
+            <div><dt>Origen</dt><dd>{m.suscripcion ? <Link to={`/admin/suscripciones/${m.suscripcion_id}`}>{m.suscripcion} · {m.plan}{m.numero_en_plan && m.estado !== 'cancelada' && m.del_plan >= m.numero_en_plan ? ` (${m.numero_en_plan} de ${m.del_plan})` : ''}</Link> : 'Servicio aparte (sin suscripción)'}</dd></div>
             {!m.suscripcion && <div><dt>Valor del servicio</dt><dd>{m.valor_servicio !== null ? pesos(m.valor_servicio) : 'Por definir'}</dd></div>}
             {m.solicitud_id && <div><dt>Pedido del cliente</dt><dd><Link to={`/admin/solicitudes?id=${m.solicitud_id}`}>Ver pedido ›</Link></dd></div>}
           </dl>

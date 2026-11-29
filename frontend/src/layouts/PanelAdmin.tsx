@@ -147,26 +147,11 @@ function Buscador() {
   );
 }
 
-// Usuario en la barra superior: al tocarlo se despliega "Cerrar sesión"
-function MenuUsuario({ nombre, salir }: { nombre?: string; salir: () => void }) {
-  const [abierto, setAbierto] = useState(false);
-  const caja = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const fuera = (e: MouseEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false); };
-    document.addEventListener('mousedown', fuera); document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', esc); };
-  }, []);
+// Usuario en la barra superior: solo sus iniciales ("Cerrar sesión" está al pie del menú lateral)
+function MenuUsuario({ nombre }: { nombre?: string; salir?: () => void }) {
   return (
-    <div className="menu-usuario" ref={caja}>
-      <button type="button" className="panel-usuario" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-haspopup="menu">
-        <span className="avatar" aria-label={`Cuenta de ${nombre ?? 'administración'}`}>{iniciales(nombre)}</span>
-      </button>
-      {abierto && (
-        <div className="menu-usuario-panel" role="menu">
-          <button type="button" role="menuitem" className="menu-usuario-salir" onClick={salir}><LogOut size={18} /> Cerrar sesión</button>
-        </div>
-      )}
+    <div className="menu-usuario">
+      <span className="panel-usuario"><span className="avatar" role="img" aria-label={`Sesión de ${nombre ?? 'administración'}`} title={nombre}>{iniciales(nombre)}</span></span>
     </div>
   );
 }

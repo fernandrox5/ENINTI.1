@@ -1,30 +1,51 @@
-// T-33 · Mockups 098 a 103: configuración. General (contacto y reglas de cobro), planes, técnicos
-// (con acceso a su panel), condiciones del servicio y correos enviados.
-import { useEffect, useState, type FormEvent } from 'react';
+// Configuración (maqueta): menú de secciones a la izquierda y cada sección con su título, una línea de
+// ayuda y su acción principal. Datos de ENINTI, planes, técnicos (con acceso a su panel), usuarios del
+// panel, condiciones del servicio y correos enviados.
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileText, Mail, Plus, Send, Settings } from 'lucide-react';
+import { FileText, Mail, Plus, Send } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
-import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Selector, Titulo, Vacio } from '../../../componentes';
+import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Selector, Vacio } from '../../../componentes';
 import { fechaCorta, fechaHora, formatearRut, pesos } from '../../../formato';
 
-type Vista = 'general' | 'planes' | 'tecnicos' | 'condiciones' | 'correos';
+type Vista = 'general' | 'planes' | 'tecnicos' | 'usuarios' | 'condiciones' | 'correos';
+const SECCIONES: [Vista, string][] = [
+  ['general', 'Datos de ENINTI'], ['planes', 'Planes'], ['tecnicos', 'Técnicos'], ['usuarios', 'Usuarios'],
+  ['condiciones', 'Condiciones del servicio'], ['correos', 'Correos enviados'],
+];
 
 export default function Configuracion() {
   const [params, setParams] = useSearchParams();
-  const vista = (params.get('vista') as Vista) || 'general';
+  const pedida = params.get('vista') as Vista;
+  const vista = SECCIONES.some(([v]) => v === pedida) ? pedida : 'general';
   return (
-    <>
-      <Titulo icono={Settings} fuerte="Configuración" />
-      <Pestanas<Vista> valor={vista} cambiar={(v) => setParams(v === 'general' ? {} : { vista: v }, { replace: true })} opciones={[
-        ['general', 'General'], ['planes', 'Planes'], ['tecnicos', 'Técnicos'], ['condiciones', 'Condiciones del servicio'], ['correos', 'Correos'],
-      ]} />
-      {vista === 'general' && <General />}
-      {vista === 'planes' && <Planes />}
-      {vista === 'tecnicos' && <Tecnicos />}
-      {vista === 'condiciones' && <Condiciones />}
-      {vista === 'correos' && <Correos />}
-    </>
+    <div className="config">
+      <nav className="config-menu" aria-label="Secciones de configuración">
+        {SECCIONES.map(([v, t]) => (
+          <button key={v} type="button" className={vista === v ? 'activa' : ''} aria-current={vista === v ? 'page' : undefined}
+            onClick={() => setParams(v === 'general' ? {} : { vista: v }, { replace: true })}>{t}</button>
+        ))}
+      </nav>
+      <div className="config-contenido">
+        {vista === 'general' && <General />}
+        {vista === 'planes' && <Planes />}
+        {vista === 'tecnicos' && <Tecnicos />}
+        {vista === 'usuarios' && <Usuarios />}
+        {vista === 'condiciones' && <Condiciones />}
+        {vista === 'correos' && <Correos />}
+      </div>
+    </div>
+  );
+}
+
+// Título de la sección, una línea de ayuda y su acción principal
+function Cabecera({ titulo, sub, accion }: { titulo: string; sub: string; accion?: ReactNode }) {
+  return (
+    <header className="config-cabecera">
+      <div><h2>{titulo}</h2><p>{sub}</p></div>
+      {accion}
+    </header>
   );
 }
 
@@ -45,14 +66,16 @@ function General() {
     catch (err) { setError((err as Error).message); }
   };
   return (
-    <form className="tarjeta angosta-2 formulario" onSubmit={guardar} noValidate>
-      <h2>Contacto de ENINTI</h2>
+    <>
+    <Cabecera titulo="Datos de ENINTI" sub="El contacto que ven los clientes y las reglas del cobro." />
+    <form className="tarjeta formulario config-form" onSubmit={guardar} noValidate>
+      <h3>Contacto</h3>
       <div className="formulario dos">
         <Campo etiqueta="WhatsApp" type="tel" placeholder="+56 9 1234 5678" value={f.whatsapp} onChange={c('whatsapp')} ayuda="Lo usan los botones de WhatsApp del portal" />
         <Campo etiqueta="Teléfono" type="tel" placeholder="+56 55 212 3456" value={f.telefono_contacto} onChange={c('telefono_contacto')} />
         <div className="completo"><Campo etiqueta="Correo que recibe los avisos" type="email" value={f.email_admin} onChange={c('email_admin')} /></div>
       </div>
-      <h2>Cobro</h2>
+      <h3>Cobro</h3>
       <div className="formulario dos">
         <Campo etiqueta="Días para pagar" type="number" min="1" max="30" value={f.dias_plazo_pago} onChange={c('dias_plazo_pago')} ayuda="Después, la suscripción se cierra sola" />
         <Campo etiqueta="Intentos de cobro con tarjeta" type="number" min="1" max="5" value={f.reintentos_cobro} onChange={c('reintentos_cobro')} ayuda="Uno por día" />
@@ -63,8 +86,9 @@ function General() {
       </div>
       <Aviso>{error}</Aviso>
       <Aviso tipo="ok">{aviso}</Aviso>
-      <button className="boton primario">Guardar</button>
+      <div><button className="boton primario">Guardar cambios</button></div>
     </form>
+    </>
   );
 }
 
@@ -85,8 +109,8 @@ function Planes() {
   if (!datos) return error ? <Aviso>{error}</Aviso> : <Cargando />;
   return (
     <>
-      <div className="encabezado"><span className="suave">Los cambios valen para los planes nuevos; los clientes actuales mantienen su precio.</span>
-        <button type="button" className="boton primario chico" onClick={() => setEditar('nuevo')}><Plus size={18} /> Agregar plan</button></div>
+      <Cabecera titulo="Planes" sub="Los cambios valen para los planes nuevos; los clientes actuales mantienen su precio."
+        accion={<button type="button" className="boton primario" onClick={() => setEditar('nuevo')}><Plus size={16} /> Agregar plan</button>} />
       <Aviso tipo="ok">{aviso}</Aviso>
       <div className="tabla"><table>
         <thead><tr><th>Plan</th><th>Cobro</th><th className="num">Monto</th><th>Duración</th><th>Mantenciones</th><th>Clientes</th><th>Estado</th><th /></tr></thead>
@@ -146,49 +170,59 @@ function EditarPlan({ plan, cerrar, listo }: { plan: Plan | null; cerrar: () => 
 
 // ---------- Técnicos ----------
 interface Tecnico { id: number; nombre: string; rut: string | null; empresa: string | null; telefono: string | null; email: string | null; activo: boolean; pendientes: number; realizadas: number; calificacion: string | null; acceso: 'sin_cuenta' | 'invitado' | 'activo' | 'sin_correo' }
-const ACCESO: Record<Tecnico['acceso'], [('buena' | 'alerta' | 'neutra'), string]> = { activo: ['buena', 'Usa el panel'], invitado: ['alerta', 'Invitado'], sin_cuenta: ['neutra', 'Sin acceso'], sin_correo: ['neutra', 'Sin correo'] };
+const ACCESO: Record<Tecnico['acceso'], [('buena' | 'alerta' | 'neutra'), string]> = { activo: ['buena', 'Activo'], invitado: ['alerta', 'Invitación enviada'], sin_cuenta: ['neutra', 'Sin acceso'], sin_correo: ['neutra', 'Sin correo'] };
 function Tecnicos() {
   const [version, setVersion] = useState(0);
   const { datos, error } = useDatos<Tecnico[]>(`/admin/configuracion/tecnicos?v=${version}`);
   const [editar, setEditar] = useState<Tecnico | 'nuevo' | null>(null);
   const [aviso, setAviso] = useState('');
-  const listo = (m: string) => { setEditar(null); setAviso(m); setVersion((v) => v + 1); };
-  const accion = async (ruta: string, body: object | undefined, mensaje: (r: { correo?: string }) => string) => {
-    try { const r = await api<{ correo?: string }>(ruta, { method: 'POST', body }); listo(mensaje(r)); } catch (e) { window.alert((e as Error).message); }
+  const [falla, setFalla] = useState('');
+  const [enviando, setEnviando] = useState<number | null>(null);
+  const listo = (m: string) => { setEditar(null); setFalla(''); setAviso(m); setVersion((v) => v + 1); };
+  const accion = async (id: number, ruta: string, body: object | undefined, mensaje: (r: { correo?: string }) => string) => {
+    setFalla(''); setEnviando(id);
+    try { const r = await api<{ correo?: string }>(ruta, { method: 'POST', body }); listo(mensaje(r)); }
+    catch (e) { setFalla((e as Error).message); } finally { setEnviando(null); }
   };
-  if (!datos) return error ? <Aviso>{error}</Aviso> : <Cargando />;
+  const activar = (t: Tecnico) => accion(t.id, `/admin/configuracion/tecnicos/${t.id}/activo`, { activo: !t.activo }, () => (t.activo ? 'Técnico desactivado: ya no entra a su panel' : 'Técnico activado'));
   return (
     <>
-      <div className="encabezado"><span className="suave">Aparecen en el calendario para asignarles visitas.</span>
-        <button type="button" className="boton primario chico" onClick={() => setEditar('nuevo')}><Plus size={18} /> Agregar técnico</button></div>
-      <Aviso tipo="ok">{aviso}</Aviso>
-      {datos.length === 0 ? <Vacio>Aún no hay técnicos.</Vacio> : (
+      <Cabecera titulo="Técnicos" sub="Quienes hacen las visitas e instalaciones."
+        accion={<button type="button" className="boton primario" onClick={() => setEditar('nuevo')}><Plus size={16} /> Agregar técnico</button>} />
+      {aviso && <p className="aviso-linea ok" role="status"><span>{aviso}</span></p>}
+      <Aviso>{falla}</Aviso>
+      {!datos ? (error ? <Aviso>{error}</Aviso> : <Cargando />) : datos.length === 0 ? <Vacio>Aún no hay técnicos.</Vacio> : (
         <div className="tabla"><table>
-          <thead><tr><th>Técnico</th><th>RUT</th><th>Teléfono</th><th>Correo</th><th>Visitas</th><th>Panel</th><th /></tr></thead>
-          <tbody>{datos.map((t) => (
-            <tr key={t.id} className={t.activo ? '' : 'retirado'}>
-              <td><strong>{t.nombre}</strong><small>{t.empresa ?? 'ENINTI'}{!t.activo ? ' · desactivado' : ''}</small></td>
-              <td className="sin-corte">{t.rut ?? '—'}</td>
-              <td className="sin-corte">{t.telefono ?? '—'}</td>
-              <td>{t.email ?? '—'}</td>
-              <td>{t.pendientes} pendientes<small>{t.realizadas} realizadas{t.calificacion ? ` · ★ ${t.calificacion}` : ''}</small></td>
-              <td><Etiqueta tono={ACCESO[t.acceso][0]}>{ACCESO[t.acceso][1]}</Etiqueta></td>
-              <td><div className="acciones sin-corte">
-                {t.activo && t.email && t.acceso !== 'activo' && (
-                  <button type="button" className="accion-fila fuerte" onClick={() => accion(`/admin/configuracion/tecnicos/${t.id}/acceso`, undefined, (r) => `Acceso enviado a ${r.correo}`)}><Send size={14} /> {t.acceso === 'invitado' ? 'Reenviar acceso' : 'Enviar acceso'}</button>
-                )}
-                <button type="button" className="accion-fila" onClick={() => setEditar(t)}>Editar ›</button>
-                <button type="button" className="accion-fila suave" onClick={() => accion(`/admin/configuracion/tecnicos/${t.id}/activo`, { activo: !t.activo }, () => (t.activo ? 'Técnico desactivado: ya no entra a su panel' : 'Técnico activado'))}>{t.activo ? 'Desactivar' : 'Activar'}</button>
-              </div></td>
-            </tr>
-          ))}</tbody>
+          <thead><tr><th>Técnico</th><th>Empresa</th><th>Visitas pendientes</th><th>Acceso</th><th /></tr></thead>
+          <tbody>{datos.map((t) => {
+            const invitar = t.activo && t.email && t.acceso !== 'activo';
+            return (
+              <tr key={t.id} className={t.activo ? '' : 'retirado'}>
+                <td><strong>{t.nombre}</strong><small>{t.telefono ?? 'Sin teléfono'}</small></td>
+                <td>{t.empresa ?? 'ENINTI'}</td>
+                <td>{t.pendientes}</td>
+                <td>{t.activo ? <Etiqueta tono={ACCESO[t.acceso][0]}>{ACCESO[t.acceso][1]}</Etiqueta> : <Etiqueta tono="neutra">Desactivado</Etiqueta>}</td>
+                <td className="num"><div className="acciones sin-corte config-acciones">
+                  {invitar && (
+                    <button type="button" className="boton secundario mini" disabled={enviando === t.id}
+                      onClick={() => accion(t.id, `/admin/configuracion/tecnicos/${t.id}/acceso`, undefined, (r) => `Invitación enviada a ${r.correo}`)}>
+                      <Send size={14} /> {enviando === t.id ? 'Enviando…' : t.acceso === 'invitado' ? 'Reenviar invitación' : 'Enviar invitación'}</button>
+                  )}
+                  {t.activo
+                    ? <button type="button" className="accion-fila" onClick={() => setEditar(t)}>Editar ›</button>
+                    : <button type="button" className="accion-fila" onClick={() => activar(t)}>Activar ›</button>}
+                </div></td>
+              </tr>
+            );
+          })}</tbody>
         </table></div>
       )}
-      {editar && <EditarTecnico t={editar === 'nuevo' ? null : editar} cerrar={() => setEditar(null)} listo={listo} />}
+      {editar && <EditarTecnico t={editar === 'nuevo' ? null : editar} cerrar={() => setEditar(null)} listo={listo}
+        desactivar={editar !== 'nuevo' && editar.activo ? () => { const t = editar; setEditar(null); activar(t); } : undefined} />}
     </>
   );
 }
-function EditarTecnico({ t, cerrar, listo }: { t: Tecnico | null; cerrar: () => void; listo: (m: string) => void }) {
+function EditarTecnico({ t, cerrar, listo, desactivar }: { t: Tecnico | null; cerrar: () => void; listo: (m: string) => void; desactivar?: () => void }) {
   const [f, setF] = useState({ nombre: t?.nombre ?? '', rut: t?.rut ?? '', empresa: t?.empresa ?? 'ENINTI', telefono: t?.telefono ?? '', email: t?.email ?? '' });
   const [error, setError] = useState('');
   const c = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
@@ -207,11 +241,37 @@ function EditarTecnico({ t, cerrar, listo }: { t: Tecnico | null; cerrar: () => 
         <Campo etiqueta="Correo" type="email" value={f.email} onChange={c('email')} ayuda="Para enviarle el acceso a su panel" />
         <Aviso>{error}</Aviso>
         <div className="botones">
+          {desactivar && <button type="button" className="boton peligro chico" style={{ marginRight: 'auto' }} onClick={desactivar}>Desactivar técnico</button>}
           <button type="button" className="boton suave chico" onClick={cerrar}>Cancelar</button>
-          <button className="boton primario chico">{t ? 'Guardar' : 'Agregar'}</button>
+          <button className="boton primario chico">{t ? 'Guardar' : 'Agregar técnico'}</button>
         </div>
       </form>
     </Modal>
+  );
+}
+
+// ---------- Usuarios del panel ----------
+interface Usuario { id: string; nombre: string | null; email: string | null; activo: boolean; created_at: string; yo: boolean }
+function Usuarios() {
+  const { datos, error } = useDatos<Usuario[]>('/admin/configuracion/usuarios');
+  return (
+    <>
+      <Cabecera titulo="Usuarios" sub="Personas que entran a este panel de administración. Los técnicos y clientes tienen su propio acceso." />
+      {!datos ? (error ? <Aviso>{error}</Aviso> : <Cargando />) : datos.length === 0 ? <Vacio>Aún no hay usuarios.</Vacio> : (
+        <div className="tabla"><table>
+          <thead><tr><th>Usuario</th><th>Rol</th><th>Desde</th><th>Estado</th></tr></thead>
+          <tbody>{datos.map((u) => (
+            <tr key={u.id}>
+              <td><strong>{u.nombre ?? 'Sin nombre'}{u.yo ? ' (tú)' : ''}</strong><small>{u.email ?? 'Sin correo'}</small></td>
+              <td>Administrador</td>
+              <td>{fechaCorta(u.created_at)}</td>
+              <td><Etiqueta tono={u.activo ? 'buena' : 'neutra'}>{u.activo ? 'Activo' : 'Desactivado'}</Etiqueta></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      <p className="suave config-nota">Para agregar o quitar un administrador, escribe a soporte de Syntia.</p>
+    </>
   );
 }
 
@@ -225,8 +285,8 @@ function Condiciones() {
   if (!datos) return error ? <Aviso>{error}</Aviso> : <Cargando />;
   return (
     <>
-      <div className="encabezado"><span className="suave">Los clientes aceptan la versión vigente al contratar.</span>
-        <button type="button" className="boton primario chico" onClick={() => setNueva(true)}><Plus size={18} /> Agregar versión</button></div>
+      <Cabecera titulo="Condiciones del servicio" sub="Los clientes aceptan la versión vigente al contratar."
+        accion={<button type="button" className="boton primario" onClick={() => setNueva(true)}><Plus size={16} /> Agregar versión</button>} />
       <Aviso tipo="ok">{aviso}</Aviso>
       <div className="tabla"><table>
         <thead><tr><th>Versión</th><th>Vigencia</th><th>Aceptada por</th><th>Documento</th></tr></thead>
@@ -307,6 +367,7 @@ function Correos() {
   const diasAviso = ej ? [...new Set(ej.filter((e) => e.dias !== null).map((e) => e.dias as number))] : [];
   return (
     <>
+      <Cabecera titulo="Correos enviados" sub="Los avisos que Syntia manda a clientes, técnicos y a ENINTI." />
       <p className="nota-info"><span>Correos automáticos: <strong>{datos.automaticos ? 'activos' : 'apagados'}</strong>. Syntia manda un correo por cada cosa que pasa, una sola vez. Los de cuenta (invitación y contraseña) se envían siempre.</span></p>
       <section className="tarjeta">
         <header className="tarjeta-cabecera"><h2>Qué correos se envían</h2></header>

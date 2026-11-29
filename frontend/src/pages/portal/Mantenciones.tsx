@@ -59,7 +59,7 @@ export function MantencionesPortal() {
                     <Calendarito f={m.fecha_realizada ?? m.fecha_programada} />
                     <span className="lista-mantenciones-texto">
                       <strong>{m.tipo === 'instalacion' ? 'Instalación' : `Mantención ${TIPOS_MANTENCION[m.tipo].toLowerCase()}`}</strong>
-                      <small>{m.instalacion}{m.hora_inicio ? ` · ${hora(m.hora_inicio)}${m.hora_fin ? ` a ${hora(m.hora_fin)}` : ''}` : ''}{m.numero_en_plan ? ` · ${m.numero_en_plan} de ${m.del_plan} del plan` : ''}</small>
+                      <small>{m.instalacion}{m.hora_inicio ? ` · ${hora(m.hora_inicio)}${m.hora_fin ? ` a ${hora(m.hora_fin)}` : ''}` : ''}{m.numero_en_plan && m.estado !== 'cancelada' && m.del_plan >= m.numero_en_plan ? ` · ${m.numero_en_plan} de ${m.del_plan} del plan` : ''}</small>
                       {m.estado === 'realizada'
                         ? (m.calificacion_cliente ? <Etiqueta tono="buena">{'★'.repeat(m.calificacion_cliente)} Calificada</Etiqueta> : <Etiqueta tono="alerta">Califícala</Etiqueta>)
                         : atrasada ? <Etiqueta tono="alerta">Por reagendar</Etiqueta>
@@ -106,7 +106,7 @@ export function MantencionPortal() {
         <dl className="datos lineas">
           <div><dt>Hora</dt><dd>{m.hora_inicio ? `${hora(m.hora_inicio)}${m.hora_fin ? ` a ${hora(m.hora_fin)}` : ''}` : 'Te avisaremos'}</dd></div>
           <div><dt>Técnico</dt><dd>{m.tecnico ? `${m.tecnico}${m.tecnico_empresa ? ` · ${m.tecnico_empresa}` : ''}` : 'Por asignar'}</dd></div>
-          {m.numero_en_plan && <div><dt>Plan</dt><dd>{m.numero_en_plan} de {m.del_plan} mantenciones del año</dd></div>}
+          {m.numero_en_plan && m.del_plan >= m.numero_en_plan && <div><dt>Plan</dt><dd>{m.numero_en_plan} de {m.del_plan} mantenciones del año</dd></div>}
         </dl>
       </section>
       <p className="nota-info"><span>¿No puedes ese día? <Link to={`/portal/solicitudes?nueva=mantencion&instalacion=${m.instalacion_id}`}>Pide otra fecha</Link>.</span></p>

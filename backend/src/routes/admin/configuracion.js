@@ -98,6 +98,14 @@ router.post('/planes/:id/activo', async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Usuarios del panel (administradores) ----------
+router.get('/usuarios', async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT id, nombre, email, activo, created_at, id = $1 AS yo FROM perfiles
+     WHERE rol = 'admin' ORDER BY activo DESC, nombre NULLS LAST`, [req.usuario.id]);
+  res.json(rows);
+});
+
 // ---------- Técnicos ----------
 router.get('/tecnicos', async (req, res) => {
   const { rows } = await pool.query(

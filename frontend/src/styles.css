@@ -1415,3 +1415,37 @@ a:hover { color: var(--dorado); }
 .ingreso-form .boton.primario { background: var(--amarillo); border-color: var(--amarillo); color: var(--texto); min-height: 46px; font-size: 14px; }
 .ingreso-form .boton.primario:hover:not(:disabled) { background: #edb80f; border-color: #edb80f; }
 @media (max-width: 600px) { .boton, .boton.chico, .boton.mini { min-height: 44px; } }
+/* ---------- Configuración (maqueta): menú de secciones a la izquierda ---------- */
+.config { display: grid; gap: 20px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .config { grid-template-columns: 180px minmax(0, 1fr); gap: 24px; } }
+.config-menu { display: flex; flex-direction: column; gap: 2px; }
+.config-menu button { text-align: left; background: none; border: 0; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 13px; color: var(--texto-2); cursor: pointer; }
+.config-menu button:hover { background: var(--fondo); color: var(--texto); }
+.config-menu button.activa { background: var(--amarillo-claro); color: var(--texto); font-weight: 500; }
+.config-menu button:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 2px; }
+@media (max-width: 899px) {
+  .config-menu { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; }
+  .config-menu button { white-space: nowrap; border: 1px solid #d5dce1; border-radius: 999px; padding: 8px 14px; }
+  .config-menu button.activa { border-color: var(--amarillo-claro); }
+}
+.config-contenido { display: grid; gap: 16px; min-width: 0; }
+.config-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.config-cabecera h2 { font-size: 16px; margin: 0; }
+.config-cabecera p { margin: 2px 0 0; font-size: 12px; color: var(--gris); }
+.config-acciones { justify-content: flex-end; align-items: center; }
+.config-form { max-width: 720px; display: grid; gap: 14px; }
+.config-form h3 { font-size: 14px; margin: 4px 0 0; }
+.config-nota { font-size: 12px; margin: 0; }
+/* ---------- Amarillo tranquilo: los bloques llenos usan el amarillo claro de las maquetas ----------
+   El amarillo fuerte queda solo para detalles chicos (línea del menú, barras de avance, puntos). */
+.pasos li { background: var(--fondo); border: 1px solid transparent; }
+.pasos li.hecho { background: var(--amarillo-suave); color: var(--texto); }
+.pasos li.actual { background: var(--amarillo-claro); border-color: #f4dc8c; color: var(--texto); font-weight: 600; }
+.pasos li.actual span { background: #fff; color: var(--dorado); }
+.chip.elegido { background: var(--amarillo-claro); border-color: #f4dc8c; color: var(--texto); }
+.kpi.destacada, .tarjeta.destacada { background: var(--amarillo-claro); border-color: #f4dc8c; }
+.icono-circulo, .calendarito, .avatar.grande, .empresa-sello { background: var(--amarillo-claro); color: var(--dorado); }
+.empresa-sello { box-shadow: 0 0 0 6px #fff, 0 0 0 8px #f4dc8c; }
+.aviso-portal.alerta .aviso-icono, .portal-barra a.activo .icono { background: var(--amarillo-claro); }
+.calendario-celda.hoy .calendario-numero { background: var(--amarillo-claro); color: var(--dorado); }
+.menu-usuario .panel-usuario { cursor: default; display: inline-flex; }
