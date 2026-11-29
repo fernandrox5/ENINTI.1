@@ -8,6 +8,8 @@ import { useDatos } from '../../useDatos';
 import { Aviso, Cargando, Etiqueta, Modal, Selector, Titulo, Vacio } from '../../componentes';
 import { FRECUENCIAS, MEDIOS, fechaCorta, hoyISO, mes, pesos } from '../../formato';
 import { ESTADO_PAGO } from '../../estados';
+import { confirmar } from '../../confirmar';
+import { avisar } from '../../avisos';
 
 interface Suscripcion {
   id: number; codigo: string; estado: string; tipo_nombre: string; monto_pactado: number; frecuencia_pago: string; fecha_termino: string;
@@ -53,9 +55,9 @@ export default function Pagos() {
     } catch (e) { setFalla((e as Error).message); setOcupado(''); }
   };
   const quitarTarjeta = async () => {
-    if (!window.confirm('¿Quitar tu tarjeta? Tu suscripción ya no se pagará sola: tendrás que pagar cada mes con el botón "Pagar".')) return;
+    if (!(await confirmar({ titulo: '¿Quitar tu tarjeta?', texto: 'Tu plan ya no se pagará solo: tendrás que pagar cada mes con el botón "Pagar".', boton: 'Quitar tarjeta' }))) return;
     setOcupado('quitar');
-    try { await api('/portal/pagos/tarjeta', { method: 'DELETE' }); recargar(); } catch (e) { setFalla((e as Error).message); } finally { setOcupado(''); }
+    try { await api('/portal/pagos/tarjeta', { method: 'DELETE' }); avisar('Tarjeta quitada', { sub: 'Desde ahora pagas cada mes con el botón "Pagar"' }); recargar(); } catch (e) { setFalla((e as Error).message); } finally { setOcupado(''); }
   };
 
   if (cargando && !d) return <Cargando />;

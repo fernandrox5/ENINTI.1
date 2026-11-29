@@ -6,6 +6,7 @@ import { useDatos } from '../../useDatos';
 import { Aviso, Cargando, Etiqueta, type Tono } from '../../componentes';
 import { TIPOS_MANTENCION, fechaCorta, pesos } from '../../formato';
 import RegistrarGestion from './clientes/RegistrarGestion';
+import { avisar } from '../../avisos';
 
 interface Visita { id: number; tipo: string; fecha_programada: string; hora_inicio: string | null; instalacion: string; cliente: string; tecnico: string | null }
 interface Llamar {
@@ -135,7 +136,7 @@ export default function Inicio() {
         </div>
       </aside>
       {anotar && <RegistrarGestion clienteId={anotar.cliente_id} clienteNombre={anotar.cliente} suscripcionId={anotar.suscripcion_id ?? undefined}
-        motivoInicial={anotar.detalle} cerrar={() => setAnotar(null)} listo={() => { setAnotar(null); recargar(); }} />}
+        motivoInicial={anotar.detalle} cerrar={() => setAnotar(null)} listo={() => { setAnotar(null); avisar('Contacto anotado'); recargar(); }} />}
     </div>
   );
 }

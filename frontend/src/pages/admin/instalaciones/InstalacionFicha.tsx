@@ -8,6 +8,8 @@ import { Aviso, Campo, Cargando, Etiqueta, Modal, Pestanas, Selector, Vacio, Vol
 import { TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, hoyISO, pesos, FRECUENCIAS } from '../../../formato';
 import { ESTADO_MANTENCION, estadoSuscripcion, situacionInstalacion } from '../../../estados';
 import { CamposEquipo, EQUIPO_VACIO, SISTEMAS_LARGO, describirEquipo, equipoParaApi, fechaOGuion, vidaUtil, type DatosEquipo, type Opciones, subirArchivo } from './comun';
+import { confirmar } from '../../../confirmar';
+import { avisar } from '../../../avisos';
 
 interface Equipo {
   id: number; tipo: string; marca: string | null; modelo: string | null; cantidad: number; potencia_unitaria_w: string | null; capacidad_kwh: string | null;
@@ -52,29 +54,37 @@ export default function InstalacionFicha() {
   const listo = (m: string) => { setModal(null); setAviso(m); recargar(); };
 
   const cambiarActiva = async () => {
-    if (!window.confirm(i.activa ? `¿Desactivar ${i.nombre || i.codigo}? Sus datos se conservan.` : `¿Reactivar ${i.nombre || i.codigo}?`)) return;
+    const si = await confirmar(i.activa
+      ? { titulo: `¿Desactivar ${i.nombre || i.codigo}?`, texto: 'Ya no se le agendarán visitas ni aparecerá en las listas. Sus datos, equipos y documentos se conservan.', boton: 'Desactivar instalación' }
+      : { titulo: `¿Reactivar ${i.nombre || i.codigo}?`, texto: 'Volverá a aparecer en las listas y se le podrán agendar visitas.', boton: 'Reactivar instalación', peligro: false });
+    if (!si) return;
     try {
       await api(`/admin/instalaciones/${i.id}/activa`, { method: 'POST', body: { activa: !i.activa } });
       setAviso(i.activa ? 'Instalación desactivada' : 'Instalación reactivada');
       recargar();
-    } catch (e) { window.alert((e as Error).message); }
+    } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
 
   const abrirDocumento = async (docId: number) => {
     try {
       const { url } = await api<{ url: string }>(`/admin/instalaciones/${i.id}/documentos/${docId}/url`);
       window.open(url, '_blank', 'noopener');
-    } catch (e) { window.alert((e as Error).message); }
+    } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
   const visibilidad = async (docId: number, visible: boolean) => {
-    await api(`/admin/instalaciones/${i.id}/documentos/${docId}`, { method: 'PATCH', body: { visible_cliente: visible } });
-    recargar();
+    try {
+      await api(`/admin/instalaciones/${i.id}/documentos/${docId}`, { method: 'PATCH', body: { visible_cliente: visible } });
+      avisar(visible ? 'Documento visible para el cliente' : 'Documento oculto para el cliente');
+      recargar();
+    } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
   const eliminarDocumento = async (docId: number, nombre: string) => {
-    if (!window.confirm(`¿Eliminar "${nombre}"? El archivo se borra.`)) return;
-    await api(`/admin/instalaciones/${i.id}/documentos/${docId}`, { method: 'DELETE' });
-    setAviso('Documento eliminado');
-    recargar();
+    if (!(await confirmar({ titulo: `¿Eliminar "${nombre}"?`, texto: 'El archivo se borra y el cliente ya no lo podrá ver. Esto no se puede deshacer.', boton: 'Eliminar documento' }))) return;
+    try {
+      await api(`/admin/instalaciones/${i.id}/documentos/${docId}`, { method: 'DELETE' });
+      setAviso('Documento eliminado');
+      recargar();
+    } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
 
   return (

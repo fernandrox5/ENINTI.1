@@ -9,6 +9,7 @@ import { AreaTexto, Aviso, Cargando, Etiqueta, Titulo, Vacio, Volver } from '../
 import { fechaCorta, fechaHora } from '../../formato';
 import { ESTADO_SOLICITUD, TIPO_SOLICITUD } from '../../estados';
 import { useWhatsapp } from '../../contacto';
+import { avisar } from '../../avisos';
 
 interface Solicitud {
   id: number; tipo: string; descripcion: string; estado: string; respuesta: string | null; created_at: string; updated_at: string;
@@ -28,7 +29,7 @@ export function SolicitudesPortal() {
   if (!datos) return <Aviso>{error}</Aviso>;
   if (nueva !== null) {
     return <Nueva datos={datos} tipoInicial={nueva} instalacion={params.get('instalacion')} volver={() => setParams({})}
-      listo={(id, tipo) => { setParams({}); setEnviada({ id, tipo }); recargar(); }} />;
+      listo={(id, tipo) => { setParams({}); setEnviada({ id, tipo }); avisar(tipo === 'emergencia' ? 'Emergencia enviada' : 'Solicitud enviada', { sub: 'ENINTI te responderá pronto' }); recargar(); }} />;
   }
   return (
     <div className="pagina-portal angosta">

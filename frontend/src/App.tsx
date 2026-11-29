@@ -37,12 +37,14 @@ import Instalaciones from './pages/admin/instalaciones/Instalaciones';
 import InstalacionFicha from './pages/admin/instalaciones/InstalacionFicha';
 import NuevaInstalacion from './pages/admin/instalaciones/NuevaInstalacion';
 import ReemplazarEquipo from './pages/admin/instalaciones/ReemplazarEquipo';
+import { Confirmaciones } from './confirmar';
 
 export default function App() {
   return (
     <SesionProvider>
       <BrowserRouter>
         <Avisos />
+        <Confirmaciones />
         <Routes>
           {/* Acceso (T-19): ingreso, acceso por invitación y recuperación */}
           <Route path="/login" element={<Login />} />

@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { useDatos } from '../../../useDatos';
 import { Aviso, Cargando, Etiqueta, Vacio, type Tono } from '../../../componentes';
 import ClienteFormulario from './ClienteFormulario';
+import { avisar } from '../../../avisos';
 
 export interface Localidad { id: number; nombre: string; comuna: string }
 interface FilaCliente {
@@ -95,7 +96,7 @@ export default function Clientes() {
         </div>
       )}
 
-      {nuevo && <ClienteFormulario cerrar={() => setNuevo(false)} listo={(id) => navegar(`/admin/clientes/${id}`)} />}
+      {nuevo && <ClienteFormulario cerrar={() => setNuevo(false)} listo={(id) => { avisar('Cliente agregado'); navegar(`/admin/clientes/${id}`); }} />}
     </>
   );
 }

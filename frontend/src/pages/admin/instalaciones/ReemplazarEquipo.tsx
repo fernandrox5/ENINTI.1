@@ -8,6 +8,7 @@ import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Selector, Volver } from '.
 import { TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, hoyISO } from '../../../formato';
 import { CamposEquipo, EQUIPO_VACIO, VIDA_UTIL, describirEquipo, equipoParaApi, vidaUtil, type DatosEquipo } from './comun';
 import type { FichaInstalacion } from './InstalacionFicha';
+import { avisar } from '../../../avisos';
 
 export const MOTIVOS_CAMBIO = ['Fin de vida útil', 'Falla', 'Daño (golpe, clima o robo)', 'Mejora o ampliación', 'Garantía', 'Otro'];
 
@@ -55,6 +56,7 @@ export default function ReemplazarEquipo() {
         method: 'POST', body: { ...motivo, mantencion_id: motivo.mantencion_id || null, nuevo: equipoParaApi(nuevo) },
       });
       setPaso(3);
+      avisar('Equipo reemplazado', { sub: 'El anterior queda en el historial' });
     } catch (e) {
       setError((e as Error).message);
     } finally {

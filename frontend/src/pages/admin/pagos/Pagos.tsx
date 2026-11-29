@@ -208,7 +208,7 @@ function Cobros({ version, listo }: { version: number; listo: (m: string) => voi
   const revisar = async () => {
     setRevisando(true);
     try { const r = await api<{ revisados: number; actualizados: number }>('/admin/pagos/cobros/revisar', { method: 'POST' }); listo(`Se revisaron ${r.revisados} cobros en Flow; ${r.actualizados} cambiaron de estado`); }
-    catch (e) { window.alert((e as Error).message); } finally { setRevisando(false); }
+    catch (e) { avisar((e as Error).message, { tipo: 'error' }); } finally { setRevisando(false); }
   };
   return (
     <>
@@ -246,10 +246,10 @@ function PorValidar({ version, listo }: { version: number; listo: (m: string) =>
   const { datos, error, cargando } = useDatos<Pago[]>(`/admin/pagos/por-validar?v=${version}`);
   const [rechazar, setRechazar] = useState<Pago | null>(null);
   const ver = async (id: number) => {
-    try { const { url } = await api<{ url: string }>(`/admin/pagos/${id}/comprobante`); window.open(url, '_blank', 'noopener'); } catch (e) { window.alert((e as Error).message); }
+    try { const { url } = await api<{ url: string }>(`/admin/pagos/${id}/comprobante`); window.open(url, '_blank', 'noopener'); } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
   const validar = async (p: Pago) => {
-    try { await api(`/admin/pagos/${p.id}/validar`, { method: 'POST' }); listo(`Pago de ${p.cliente} validado`); } catch (e) { window.alert((e as Error).message); }
+    try { await api(`/admin/pagos/${p.id}/validar`, { method: 'POST' }); listo(`Pago de ${p.cliente} validado`); } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
   return (
     <>

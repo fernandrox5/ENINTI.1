@@ -8,6 +8,7 @@ import { useDatos } from '../../../useDatos';
 import { Aviso, Campo, Cargando, Volver } from '../../../componentes';
 import { FRECUENCIAS, fechaCorta, hoyISO, pesos } from '../../../formato';
 import type { FilaSuscripcion } from '../suscripciones/Suscripciones';
+import { avisar } from '../../../avisos';
 
 interface Datos {
   id: number; codigo: string; estado: string; tipo_nombre: string; monto_pactado: number; frecuencia_pago: string; pagado_hasta: string | null;
@@ -89,6 +90,7 @@ function Formulario({ susId, otro }: { susId: string; otro: () => void }) {
     try {
       const r = await api<{ total: number; ids: number[] }>('/admin/pagos', { method: 'POST', body: { ...f, suscripcion_id: d.id, periodos: sel, monto_periodo: Number(f.monto_periodo) } });
       setListo({ total: r.total, n: r.ids.length });
+      avisar(r.ids.length === 1 ? 'Pago registrado' : `${r.ids.length} pagos registrados`, { sub: `$${Math.round(r.total).toLocaleString('es-CL')}` });
     } catch (e) { setFalla((e as Error).message); } finally { setGuardando(false); }
   };
   if (listo) return (

@@ -11,6 +11,8 @@ import ClienteFormulario from './ClienteFormulario';
 import { whatsapp } from '../../../contacto';
 import RegistrarGestion from './RegistrarGestion';
 import { GESTIONES, PORTAL, type Portal } from './Clientes';
+import { confirmar } from '../../../confirmar';
+import { avisar } from '../../../avisos';
 
 interface Ficha {
   id: number; nombre: string; rut: string | null; es_empresa: boolean; email: string | null; telefono: string | null;
@@ -40,11 +42,15 @@ export default function ClienteFicha() {
   if (!c) return <><Volver a="/admin/clientes" texto="Clientes" /><Aviso>{error || 'Cliente no encontrado'}</Aviso></>;
 
   const cambiarActivo = async () => {
-    const accion = c.activo ? 'desactivar' : 'reactivar';
-    if (!window.confirm(`¿Seguro que quieres ${accion} a ${c.nombre}? ${c.activo ? 'Sus datos y suscripciones se conservan.' : ''}`)) return;
-    await api(`/admin/clientes/${c.id}/activo`, { method: 'POST', body: { activo: !c.activo } });
-    setAviso(c.activo ? 'Cliente desactivado' : 'Cliente reactivado');
-    recargar();
+    const si = await confirmar(c.activo
+      ? { titulo: `¿Desactivar a ${c.nombre}?`, texto: 'Ya no aparecerá en las listas ni podrá entrar a su portal. Sus datos, instalaciones y suscripciones se conservan.', boton: 'Desactivar cliente' }
+      : { titulo: `¿Reactivar a ${c.nombre}?`, texto: 'Volverá a aparecer en las listas y podrá entrar a su portal.', boton: 'Reactivar cliente', peligro: false });
+    if (!si) return;
+    try {
+      await api(`/admin/clientes/${c.id}/activo`, { method: 'POST', body: { activo: !c.activo } });
+      setAviso(c.activo ? 'Cliente desactivado' : 'Cliente reactivado');
+      recargar();
+    } catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
 
   const portal: Portal = !c.perfil_id ? 'sin_acceso' : c.acceso_activado ? 'activo' : 'invitado';
@@ -60,7 +66,7 @@ export default function ClienteFicha() {
       recargar();
     } catch (e) {
       setAviso('');
-      window.alert((e as Error).message);
+      avisar((e as Error).message, { tipo: 'error' });
     } finally {
       setInvitando(false);
     }

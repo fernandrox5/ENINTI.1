@@ -11,6 +11,7 @@ import { ESTADO_MANTENCION } from '../../../estados';
 import { subirArchivo } from '../instalaciones/comun';
 import { PedirTexto } from '../pagos/Pagos';
 import type { FilaMantencion, OpcionesMantencion } from './Mantenciones';
+import { avisar } from '../../../avisos';
 
 interface Detalle extends FilaMantencion {
   trabajo_realizado: string | null; hallazgos: string | null; recomendaciones: string | null; requiere_inversion: boolean; detalle_inversion: string | null;
@@ -169,7 +170,7 @@ function Informe({ m, op, editable, cerrar, listo }: { m: Detalle; op: OpcionesM
   };
   const abrir = async (docId: number) => {
     try { const { url } = await api<{ url: string }>(`/admin/instalaciones/${m.instalacion_id}/documentos/${docId}/url`); window.open(url, '_blank', 'noopener'); }
-    catch (err) { window.alert((err as Error).message); }
+    catch (err) { avisar((err as Error).message, { tipo: 'error' }); }
   };
 
   if (realizada && !editando) return (

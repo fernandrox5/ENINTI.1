@@ -10,6 +10,7 @@ import { useDatos } from '../../useDatos';
 import { useWhatsapp } from '../../contacto';
 import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Logo, Protegido, Saludo, Volver } from '../../componentes';
 import { SISTEMAS, TIPOS_EQUIPO, TIPOS_MANTENCION, fechaCorta, hoyISO, iniciales, pesos } from '../../formato';
+import { avisar } from '../../avisos';
 
 interface Visita {
   id: number; tipo: string; estado: string; fecha_programada: string | null; fecha_realizada: string | null; hora_inicio: string | null; hora_fin: string | null;
@@ -237,6 +238,7 @@ function Informe({ v, listo }: { v: Detalle; listo: () => void }) {
       }
       setGuardando('');
       setFotos([]);
+      avisar('Informe enviado', { sub: 'El cliente ya lo puede ver en su portal' });
       listo();
     } catch (err) { setError((err as Error).message); setGuardando(''); }
   };

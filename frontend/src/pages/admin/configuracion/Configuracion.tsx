@@ -8,6 +8,7 @@ import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
 import { AreaTexto, Aviso, Campo, Cargando, Etiqueta, Modal, Selector, Vacio } from '../../../componentes';
 import { fechaCorta, fechaHora, formatearRut, pesos } from '../../../formato';
+import { avisar } from '../../../avisos';
 
 type Vista = 'general' | 'planes' | 'tecnicos' | 'usuarios' | 'condiciones' | 'correos';
 const SECCIONES: [Vista, string][] = [
@@ -104,7 +105,7 @@ function Planes() {
   const listo = (m: string) => { setEditar(null); setAviso(m); setVersion((v) => v + 1); };
   const activar = async (p: Plan) => {
     try { await api(`/admin/configuracion/planes/${p.id}/activo`, { method: 'POST', body: { activo: !p.activo } }); listo(p.activo ? 'Plan desactivado: ya no se puede contratar' : 'Plan activado'); }
-    catch (e) { window.alert((e as Error).message); }
+    catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
   if (!datos) return error ? <Aviso>{error}</Aviso> : <Cargando />;
   return (

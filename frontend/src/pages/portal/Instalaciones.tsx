@@ -9,6 +9,7 @@ import { FRECUENCIAS, TIPOS_EQUIPO, fechaCorta, mes, pesos } from '../../formato
 import { describirEquipo, vidaUtil } from '../admin/instalaciones/comun';
 import { SISTEMAS_LARGO } from '../admin/instalaciones/comun';
 import { SinInstalaciones, TarjetaInstalacion, situacionPortal, type InstalacionPortal } from './Inicio';
+import { avisar } from '../../avisos';
 
 interface Ficha extends InstalacionPortal {
   equipos: { id: number; tipo: string; marca: string | null; modelo: string | null; cantidad: number; potencia_unitaria_w: string | null; capacidad_kwh: string | null;
@@ -47,7 +48,7 @@ export function FichaInstalacion() {
   const anteriores = i.suscripciones.filter((s) => s.id !== vigente?.id);
   const abrir = async (docId: number) => {
     try { const { url } = await api<{ url: string }>(`/portal/instalaciones/${i.id}/documentos/${docId}`); window.open(url, '_blank', 'noopener'); }
-    catch (e) { window.alert((e as Error).message); }
+    catch (e) { avisar((e as Error).message, { tipo: 'error' }); }
   };
 
   return (

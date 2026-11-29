@@ -10,6 +10,7 @@ import { TIPOS_EQUIPO, fechaCorta, formatearRut, hoyISO } from '../../../formato
 import { CamposEquipo, EQUIPO_VACIO, SISTEMAS_LARGO, describirEquipo, equipoParaApi, type DatosEquipo, type Opciones } from './comun';
 import { CamposInstalacion, type DatosInstalacion } from './InstalacionFicha';
 import { Pasos } from './ReemplazarEquipo';
+import { avisar } from '../../../avisos';
 
 interface ClienteBuscado { id: number; nombre: string; rut: string | null; localidad: string | null; portal: string }
 interface ClienteFicha { id: number; nombre: string; rut: string | null; email: string | null; direccion: string | null; localidad_id: number | null; acceso_activado: string | null }
@@ -92,6 +93,7 @@ export default function NuevaInstalacion() {
         },
       });
       setResultado(r);
+      avisar(modoCliente === 'existente' ? 'Instalación agregada' : 'Cliente e instalación agregados');
     } catch (e) {
       setError((e as Error).message);
     } finally {
