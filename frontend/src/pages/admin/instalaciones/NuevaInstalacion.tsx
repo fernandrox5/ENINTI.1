@@ -2,16 +2,16 @@
 // Al confirmar puede enviar la invitación al portal (acceso por invitación).
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarDays, Check, Plus, Search, Trash2 } from 'lucide-react';
+import { CalendarDays, Check, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
-import { Aviso, Campo, Segmentos, Selector, Volver } from '../../../componentes';
-import { TIPOS_EQUIPO, fechaCorta, formatearRut, hoyISO } from '../../../formato';
+import { Aviso, Campo, Etiqueta, Segmentos, Selector, Volver } from '../../../componentes';
+import { TIPOS_EQUIPO, fechaCorta, formatearRut, hoyISO, iniciales } from '../../../formato';
 import { CamposEquipo, EQUIPO_VACIO, SISTEMAS_LARGO, describirEquipo, equipoParaApi, type DatosEquipo, type Opciones } from './comun';
 import { CamposInstalacion, type DatosInstalacion } from './InstalacionFicha';
 import { avisar } from '../../../avisos';
 
-interface ClienteBuscado { id: number; nombre: string; rut: string | null; localidad: string | null; portal: string }
+interface ClienteBuscado { id: number; nombre: string; rut: string | null; localidad: string | null; portal: string; instalaciones: number; instalaciones_nombres: string | null }
 interface ClienteFicha { id: number; nombre: string; rut: string | null; email: string | null; direccion: string | null; localidad_id: number | null; acceso_activado: string | null }
 interface Resultado {
   cliente_id: number; instalacion_id: number; codigo: string; mantenciones: number; invitacion: { enviada: boolean; correo?: string; error?: string; aviso?: boolean } | null;
@@ -141,7 +141,7 @@ export default function NuevaInstalacion() {
       {paso === 0 && (
         <div className="tarjeta asistente asistente-paso">
           <div>
-            <h2>{modoCliente === 'nuevo' ? 'Datos del cliente' : 'Elegir un cliente registrado'}</h2>
+            <h2>{modoCliente === 'nuevo' ? 'Datos del cliente' : existente ? 'Cliente de la instalación' : 'Elegir un cliente registrado'}</h2>
             <p className="suave asistente-sub">{modoCliente === 'nuevo'
               ? <>¿Ya está registrado? <button type="button" className="enlace-subrayado" onClick={() => setModoCliente('existente')}>Buscar un cliente existente</button></>
               : <>¿Es un cliente nuevo? <button type="button" className="enlace-subrayado" onClick={() => setModoCliente('nuevo')}>Agregar sus datos</button></>}</p>
@@ -166,7 +166,7 @@ export default function NuevaInstalacion() {
               </div>
             </div>
           ) : (
-            <BuscarCliente elegido={existente} elegir={(id) => api<ClienteFicha>(`/admin/clientes/${id}`).then(elegirExistente)} />
+            <BuscarCliente elegido={existente} quitar={() => setExistente(null)} elegir={(id) => api<ClienteFicha>(`/admin/clientes/${id}`).then(elegirExistente)} />
           )}
         </div>
       )}
@@ -212,8 +212,8 @@ export default function NuevaInstalacion() {
             <div className="borrador">
               <CamposEquipo e={borrador} cambiar={setBorrador} />
               <div className="botones">
-                <button type="button" className="boton secundario mini" onClick={() => setBorrador(null)}>Descartar</button>
-                <button type="button" className="boton primario mini" onClick={() => { setEquipos([...equipos, borrador]); setBorrador(null); }}>Agregar a la lista</button>
+                <button type="button" className="boton secundario chico" onClick={() => setBorrador(null)}>Descartar</button>
+                <button type="button" className="boton primario chico" onClick={() => { setEquipos([...equipos, borrador]); setBorrador(null); }}>Agregar a la lista</button>
               </div>
             </div>
           )}
@@ -221,24 +221,57 @@ export default function NuevaInstalacion() {
       )}
 
       {paso === 3 && (
-        <div className="tarjeta asistente">
-          <h2>Revisa antes de crear</h2>
-          <dl className="datos columnas dos">
-            <div><dt>Cliente</dt><dd>{nombreCliente}{modoCliente === 'nuevo' && cliente.rut ? ` · ${cliente.rut}` : existente?.rut ? ` · ${existente.rut}` : ''}{modoCliente === 'nuevo' ? ' (nuevo)' : ''}</dd></div>
-            <div><dt>Equipos</dt><dd>{equipos.length ? `${equipos.length} tipos · ${equipos.reduce((s, e) => s + Number(e.cantidad || 1), 0)} unidades` : 'Sin equipos'}</dd></div>
-            <div><dt>Instalación</dt><dd>{inst.nombre || inst.direccion}</dd></div>
-            <div><dt>Sistema</dt><dd>{[inst.tipo_sistema && SISTEMAS_LARGO[inst.tipo_sistema], inst.potencia_kwp && `${inst.potencia_kwp} kWp`].filter(Boolean).join(' · ') || '—'}</dd></div>
-            <div><dt>Fecha</dt><dd>{agendar
-              ? `Se agenda el ${fechaCorta(inst.fecha_instalacion)}${horaVisita ? ` a las ${horaVisita}` : ''} · ${instalador ? instalador.nombre : 'sin técnico'}`
-              : inst.fecha_instalacion ? `Ya hecha el ${fechaCorta(inst.fecha_instalacion)} (solo registro)` : 'Sin fecha'}</dd></div>
-          </dl>
-          
-          {yaActivo ? (
-            <p className="suave nota">El cliente ya tiene cuenta: verá la instalación al ingresar.</p>
-          ) : correo ? (
-            <label className="check arriba"><input type="checkbox" checked={invitar} onChange={(e) => setInvitar(e.target.checked)} /> <span>Enviar invitación al portal a <strong>{correo}</strong></span></label>
-          ) : (
-            <p className="suave nota">Sin correo: podrás invitarlo después desde su ficha.</p>
+        <div className="tarjeta asistente asistente-paso">
+          <div>
+            <h2>Resumen de la instalación</h2>
+            <p className="suave asistente-sub">Revisa los datos antes de crearla. Puedes volver a cualquier paso con "Editar".</p>
+          </div>
+          <div className="resumen-alta">
+            <section>
+              <h3>Titular</h3>
+              <dl>
+                <div><dt>Cliente</dt><dd>{nombreCliente}{modoCliente === 'nuevo' ? ' (nuevo)' : ''}</dd></div>
+                <div><dt>RUT</dt><dd>{(modoCliente === 'nuevo' ? cliente.rut : existente?.rut) || '—'}</dd></div>
+                <div><dt>Acceso al portal</dt><dd>{yaActivo ? <Etiqueta tono="buena">Cuenta activa · verá la instalación al ingresar</Etiqueta>
+                  : correo ? <label className="check arriba"><input type="checkbox" checked={invitar} onChange={(e) => setInvitar(e.target.checked)} /> <span>Enviar invitación a {correo}</span></label>
+                    : <span className="suave">Sin correo · podrás invitarlo después desde su ficha</span>}</dd></div>
+              </dl>
+              <button type="button" className="accion-fila" onClick={() => setPaso(0)}>Editar ›</button>
+            </section>
+            <section>
+              <h3>Instalación</h3>
+              <dl>
+                {inst.nombre && <div><dt>Nombre</dt><dd>{inst.nombre}</dd></div>}
+                <div><dt>Dirección</dt><dd>{inst.direccion || '—'}</dd></div>
+                <div><dt>Tipo de sistema</dt><dd>{inst.tipo_sistema ? SISTEMAS_LARGO[inst.tipo_sistema] : '—'}</dd></div>
+                <div><dt>Potencia instalada</dt><dd>{inst.potencia_kwp ? `${inst.potencia_kwp} kWp` : '—'}</dd></div>
+              </dl>
+              <button type="button" className="accion-fila" onClick={() => setPaso(1)}>Editar ›</button>
+            </section>
+            <section>
+              <h3>Equipos</h3>
+              <dl>
+                {equipos.length === 0 ? <div><dt>Equipos</dt><dd className="suave">Sin equipos registrados</dd></div>
+                  : equipos.map((e, k) => <div key={k}><dt>{TIPOS_EQUIPO[e.tipo]}</dt><dd>{describirEquipo(e)}</dd></div>)}
+                {equipos.length > 0 && (() => {
+                  const unidades = equipos.reduce((t, e) => t + Number(e.cantidad || 1), 0);
+                  return <div><dt>Total</dt><dd>{equipos.length} {equipos.length === 1 ? 'ítem' : 'ítems'} · {unidades} {unidades === 1 ? 'unidad' : 'unidades'}</dd></div>;
+                })()}
+              </dl>
+              <button type="button" className="accion-fila" onClick={() => setPaso(2)}>Editar ›</button>
+            </section>
+            <section>
+              <h3>Puesta en marcha</h3>
+              <dl>
+                <div><dt>Estado</dt><dd>{agendar ? <Etiqueta tono="info">Agendada</Etiqueta> : inst.fecha_instalacion ? <Etiqueta tono="buena">Ya realizada (solo registro)</Etiqueta> : <span className="suave">Sin fecha</span>}</dd></div>
+                {inst.fecha_instalacion && <div><dt>Fecha</dt><dd>{fechaCorta(inst.fecha_instalacion)}{agendar && horaVisita ? ` · ${horaVisita}` : ''}</dd></div>}
+                {agendar && <div><dt>Técnico</dt><dd>{instalador ? instalador.nombre : <Etiqueta tono="mala">Sin asignar</Etiqueta>}</dd></div>}
+              </dl>
+              <button type="button" className="accion-fila" onClick={() => setPaso(1)}>Editar ›</button>
+            </section>
+          </div>
+          {agendar && !instalador && (
+            <p className="aviso-linea alerta"><span>La visita de instalación queda <strong>sin técnico</strong>. Puedes asignarlo después desde Mantenciones.</span></p>
           )}
         </div>
       )}
@@ -261,24 +294,45 @@ export default function NuevaInstalacion() {
   );
 }
 
-function BuscarCliente({ elegido, elegir }: { elegido: ClienteFicha | null; elegir: (id: number) => void }) {
+// Elegir un cliente registrado (maqueta): resultados mientras se escribe y, al elegir, una tarjeta con sus datos
+function BuscarCliente({ elegido, elegir, quitar }: { elegido: ClienteFicha | null; elegir: (id: number) => void; quitar: () => void }) {
   const [q, setQ] = useState('');
   const [lista, setLista] = useState<ClienteBuscado[]>([]);
+  const [fila, setFila] = useState<ClienteBuscado | null>(null);
   useEffect(() => {
-    const t = setTimeout(() => api<{ clientes: ClienteBuscado[] }>(`/admin/clientes?filtro=activos&q=${encodeURIComponent(q.trim())}`).then((r) => setLista(r.clientes)).catch(() => {}), 250);
+    const t = setTimeout(() => api<{ clientes: ClienteBuscado[] }>(`/admin/clientes?estado=activos&q=${encodeURIComponent(q.trim())}`).then((r) => setLista(r.clientes)).catch(() => {}), 250);
     return () => clearTimeout(t);
   }, [q]);
+  if (elegido) {
+    const f = fila && fila.id === elegido.id ? fila : null;
+    return (
+      <div className="cliente-elegido">
+        <span className="avatar-grande">{iniciales(elegido.nombre)}</span>
+        <div className="cliente-elegido-datos">
+          <div><strong>{elegido.nombre}</strong><small>{elegido.rut ? `RUT ${elegido.rut}` : 'Sin RUT'}{elegido.email ? ` · ${elegido.email}` : ''}</small></div>
+          <dl>
+            <div><dt>Comuna</dt><dd>{f?.localidad ?? '—'}</dd></div>
+            <div><dt>Instalaciones</dt><dd>{f ? `${f.instalaciones}${f.instalaciones_nombres ? ` · ${f.instalaciones_nombres}` : ''}` : '—'}</dd></div>
+            <div><dt>Portal</dt><dd>{elegido.acceso_activado ? <Etiqueta tono="buena">Cuenta activa</Etiqueta> : <Etiqueta tono="neutra">Sin cuenta</Etiqueta>}</dd></div>
+          </dl>
+        </div>
+        <button type="button" className="boton secundario chico" onClick={() => { setFila(null); quitar(); }}>Cambiar</button>
+      </div>
+    );
+  }
   return (
-    <div className="formulario">
-      <label className="buscador-icono"><Search size={18} /><input className="buscador" type="search" placeholder="Buscar por nombre, RUT o correo" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-      <div className="opciones-radio">
+    <div className="asistente-campos">
+      <Campo etiqueta="Buscar cliente" type="search" placeholder="Nombre, RUT o correo" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+      <div className="resultados-cliente" role="list">
         {lista.slice(0, 6).map((c) => (
-          <label key={c.id} className={elegido?.id === c.id ? 'elegida' : ''}>
-            <input type="radio" name="cliente" checked={elegido?.id === c.id} onChange={() => elegir(c.id)} />
-            <span><strong>{c.nombre}</strong><small>{[c.rut, c.localidad].filter(Boolean).join(' · ') || 'Sin RUT'}</small></span>
-          </label>
+          <button key={c.id} type="button" role="listitem" className="resultado-cliente" onClick={() => { setFila(c); elegir(c.id); }}>
+            <span className="avatar-chico">{iniciales(c.nombre)}</span>
+            <span className="resultado-cliente-texto"><strong>{c.nombre}</strong>
+              <small>{[c.rut ? `RUT ${c.rut}` : null, c.localidad, c.instalaciones === 0 ? 'Sin instalaciones' : `${c.instalaciones} ${c.instalaciones === 1 ? 'instalación' : 'instalaciones'}`].filter(Boolean).join(' · ')}</small></span>
+            <span className="accion-fila">Elegir ›</span>
+          </button>
         ))}
-        {lista.length === 0 && <p className="suave">No hay clientes que coincidan.</p>}
+        {lista.length === 0 && <p className="suave">No hay clientes que coincidan con "{q}".</p>}
       </div>
     </div>
   );

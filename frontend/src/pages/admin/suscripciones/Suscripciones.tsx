@@ -1,10 +1,11 @@
 // T-21 · Mockup 072: listado de suscripciones por estado (vigentes, vencidas, cerradas) y situación de pago
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Info } from 'lucide-react';
 import { useDatos } from '../../../useDatos';
 import { Aviso, Cargando, Etiqueta, Vacio, type Tono } from '../../../componentes';
 import { fechaCorta, pesos } from '../../../formato';
+import { BarraFiltros, useBusqueda, type Seleccion } from '../../../filtros';
 
 type Estado = 'vigente' | 'vencida' | 'cerrada';
 type Vista = 'todas' | 'vigentes' | 'por_vencer' | 'pendientes' | 'terminadas';
@@ -43,9 +44,13 @@ export function Quedan({ dias }: { dias: number }) {
 
 export default function Suscripciones() {
   const navegar = useNavigate();
-  const [vista, setVista] = useState<Vista>('vigentes');
+  const { texto, setTexto, valor: q } = useBusqueda();
+  const [seleccion, setSeleccion] = useState<Seleccion>({ vista: ['vigentes'] });
+  const vista = (seleccion.vista?.[0] ?? 'todas') as Vista;
   const [pagina, setPagina] = useState(1);
-  const params = new URLSearchParams({ vista, pagina: String(pagina) });
+  useEffect(() => setPagina(1), [q, seleccion]);
+  const { datos: planes } = useDatos<{ id: number; nombre: string }[]>('/admin/configuracion/planes');
+  const params = new URLSearchParams({ vista, ...(seleccion.plan?.length ? { plan: seleccion.plan.join(',') } : {}), ...(q ? { q } : {}), pagina: String(pagina) });
   const { datos, error, cargando } = useDatos<Listado>(`/admin/suscripciones?${params}`);
   const paginas = datos ? Math.max(1, Math.ceil(datos.total / datos.por_pagina)) : 1;
 
@@ -58,15 +63,15 @@ export default function Suscripciones() {
         <div className="kpi"><span className="kpi-titulo">Cerradas este mes</span><strong className="kpi-valor">{datos?.resumen.cerradas_mes ?? '—'}</strong></div>
       </section>
       <p className="aviso-linea info"><Info size={18} aria-hidden="true" /> El cliente contrata y renueva su plan desde su portal. Aquí se revisa cómo va cada uno.</p>
-      <div className="chips" role="group" aria-label="Filtrar suscripciones">
-        {VISTAS.map(([v, t]) => (
-          <button key={v} type="button" aria-pressed={vista === v} className={`chip ${vista === v ? 'activo' : ''}`}
-            onClick={() => { setVista(v); setPagina(1); }}>{t}{datos ? ` · ${datos.conteo[v]}` : ''}</button>
-        ))}
-      </div>
+      <BarraFiltros busqueda={texto} setBusqueda={setTexto} placeholder="Buscar por cliente, instalación, RUT o código"
+        filtros={[
+          { clave: 'vista', titulo: 'Estado', unico: true, opciones: VISTAS.map(([v, t]) => ({ valor: v, texto: datos ? `${t} · ${datos.conteo[v]}` : t })) },
+          { clave: 'plan', titulo: 'Plan', opciones: (planes ?? []).map((pl) => ({ valor: String(pl.id), texto: pl.nombre })) },
+        ]}
+        seleccion={seleccion} cambiar={setSeleccion} mostrando={datos?.suscripciones.length} total={datos?.total} />
 
       <Aviso>{error}</Aviso>
-      {cargando && !datos ? <Cargando /> : datos && (datos.suscripciones.length === 0 ? <Vacio>No hay suscripciones en este filtro.</Vacio> : (
+      {cargando && !datos ? <Cargando /> : datos && (datos.suscripciones.length === 0 ? <Vacio>No hay suscripciones con esta búsqueda o filtros.</Vacio> : (
         <div className="tabla">
           <table>
             <thead><tr><th>Instalación</th><th>Plan</th>{vista === 'terminadas' ? <><th>Duró</th><th>Cómo terminó</th></> : <><th>Meses pagados</th><th>Vence</th><th>Estado</th></>}</tr></thead>

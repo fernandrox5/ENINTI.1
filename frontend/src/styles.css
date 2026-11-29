@@ -1619,3 +1619,39 @@ a:hover { color: var(--dorado); }
 .campo-flotante small { position: static; }
 .lateral-dos, .formulario.dos { align-items: start; }
 .mayuscula::first-letter { text-transform: uppercase; } .mayuscula { display: inline-block; }
+.boleta-numero { font-weight: 500; color: var(--texto); white-space: nowrap; }
+/* ---------- Botones siempre separados (12 px) ---------- */
+.botones, .acciones, .modal .botones, .paginacion .acciones, .solicitud-acciones, .visita-acciones, .barra-fija-botones, .confirmar-botones, .lateral > footer { gap: 12px; }
+.botones { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+/* ---------- Avisos en amarillo y negro (rojo solo para errores) ---------- */
+.aviso-flotante.ok > svg, .aviso-flotante.atencion > svg, .aviso-flotante.proceso > svg { color: var(--amarillo); }
+.aviso-flotante.ok .aviso-flotante-tiempo, .aviso-flotante.atencion .aviso-flotante-tiempo, .aviso-flotante.proceso .aviso-flotante-tiempo { color: var(--amarillo); }
+/* ---------- Solicitudes: pestañas + agregar ---------- */
+.solicitudes-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; border-bottom: 1px solid var(--linea); }
+.solicitudes-cabecera .pestanas { border-bottom: 0; flex: 1; }
+/* ---------- Elegir cliente registrado ---------- */
+.resultados-cliente { display: flex; flex-direction: column; gap: 8px; }
+.resultado-cliente { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 12px; background: #fff; font: inherit; text-align: left; cursor: pointer; color: var(--texto); }
+.resultado-cliente:hover { background: var(--fondo); }
+.resultado-cliente:focus-visible { outline: 2px solid var(--amarillo); outline-offset: 2px; }
+.resultado-cliente-texto { flex: 1; min-width: 0; display: grid; }
+.resultado-cliente-texto strong { font-weight: 500; }
+.resultado-cliente-texto small { color: var(--gris); font-size: 12px; }
+.cliente-elegido { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border: 1px solid #f4dc8c; background: var(--amarillo-suave); border-radius: 12px; }
+.avatar-grande { width: 48px; height: 48px; border-radius: 50%; background: var(--amarillo-claro); color: var(--dorado); display: grid; place-items: center; font-weight: 600; font-size: 16px; flex: none; }
+.cliente-elegido-datos { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.cliente-elegido-datos strong { font-size: 16px; font-weight: 600; display: block; }
+.cliente-elegido-datos small { color: var(--gris); font-size: 13px; }
+.cliente-elegido-datos dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 0; font-size: 13px; }
+.cliente-elegido-datos dt { color: var(--gris); }
+.cliente-elegido-datos dd { margin: 2px 0 0; font-weight: 500; }
+/* ---------- Resumen de la instalación ---------- */
+.resumen-alta section { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 16px; padding: 18px 0; border-top: 1px solid var(--linea-2); align-items: start; }
+.resumen-alta section:first-child { border-top: 0; padding-top: 4px; }
+.resumen-alta h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.resumen-alta dl { margin: 0; display: grid; gap: 8px; font-size: 14px; }
+.resumen-alta dl > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; }
+.resumen-alta dt { color: var(--gris); }
+.resumen-alta dd { margin: 0; font-weight: 500; }
+@media (max-width: 760px) { .resumen-alta section, .resumen-alta dl > div { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+.resumen-alta dd .etiqueta, .cliente-elegido-datos .etiqueta { white-space: normal; }

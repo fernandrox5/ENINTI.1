@@ -1,4 +1,4 @@
-// Solicitudes (maqueta): chips por estado, tabla con cuándo llegó y su avance (Recibida → Agendada → Visitada)
+// Solicitudes (maqueta A): pestañas Sin responder / Respondidas / Resueltas, buscador y filtros (tipo, canal, recibida), tabla con cuándo llegó y su avance (Recibida → Agendada → Visitada)
 // y el detalle al lado con lo que hay que saber para atenderla, las acciones, la respuesta al cliente
 // y el historial. "Agregar solicitud" es para los pedidos que llegan por teléfono o WhatsApp.
 import { useEffect, useState, type FormEvent } from 'react';
@@ -6,7 +6,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Phone, Plus, Search } from 'lucide-react';
 import { api } from '../../../api';
 import { useDatos } from '../../../useDatos';
-import { AreaTexto, Aviso, Cargando, Etiqueta, Modal, Selector, Vacio, type Tono } from '../../../componentes';
+import { AreaTexto, Aviso, Cargando, Etiqueta, Modal, Pestanas, Selector, Vacio, type Tono } from '../../../componentes';
+import { BarraFiltros, aParams, useBusqueda, type DefFiltro, type Seleccion } from '../../../filtros';
 import { fechaCorta, fechaHora } from '../../../formato';
 import { CANALES, TIPO_SOLICITUD } from '../../../estados';
 
@@ -20,8 +21,8 @@ interface Solicitud {
   ultima_visita?: { fecha: string; tecnico: string | null } | null;
   equipo?: { tipo: string; cantidad: number; marca: string | null; modelo: string | null; potencia_unitaria_w: string | null; capacidad_kwh: string | null; fecha_instalacion: string | null } | null;
 }
-type Vista = 'por_atender' | 'en_curso' | 'cotizaciones' | 'resueltas';
-interface Conteo { pendientes: number; emergencias: number; por_atender: number; en_curso: number; cotizaciones: number }
+type Vista = 'sin_responder' | 'respondidas' | 'resueltas';
+interface Conteo { pendientes: number; emergencias: number; sin_responder: number; respondidas: number }
 
 export const PRIORIDAD: Record<string, [Tono, string]> = { critica: ['mala', 'Crítica'], alta: ['mala', 'Alta'], media: ['alerta', 'Media'], baja: ['neutra', 'Baja'] };
 const TONO_TIPO: Record<string, Tono> = { emergencia: 'mala', mantencion: 'info', consulta: 'alerta' };
@@ -54,38 +55,41 @@ function avance(s: Solicitud): [number, string] {
 
 export default function Solicitudes() {
   const [params, setParams] = useSearchParams();
-  const vista = (['por_atender', 'en_curso', 'cotizaciones', 'resueltas'].includes(params.get('vista') ?? '') ? params.get('vista') : 'por_atender') as Vista;
+  const vista = (['sin_responder', 'respondidas', 'resueltas'].includes(params.get('vista') ?? '') ? params.get('vista') : 'sin_responder') as Vista;
   const [version, setVersion] = useState(0);
   const [agregar, setAgregar] = useState(false);
   const [aviso, setAviso] = useState('');
-  const { datos, error, cargando } = useDatos<{ solicitudes: Solicitud[]; conteo: Conteo }>(`/admin/solicitudes?vista=${vista}&v=${version}`);
+  const { texto, setTexto, valor: q } = useBusqueda();
+  const [seleccion, setSeleccion] = useState<Seleccion>({});
+  const filtros: DefFiltro[] = [
+    { clave: 'tipo', titulo: 'Tipo', opciones: [{ valor: 'emergencia', texto: 'Emergencia' }, { valor: 'mantencion', texto: 'Mantención' }, { valor: 'consulta', texto: 'Cotización' }] },
+    { clave: 'canal', titulo: 'Canal', opciones: Object.entries(CANALES).map(([valor, texto]) => ({ valor, texto })) },
+    { clave: 'recibida', titulo: 'Recibida', unico: true, opciones: [{ valor: 'hoy', texto: 'Hoy' }, { valor: 'semana', texto: 'Últimos 7 días' }, { valor: 'mes', texto: 'Últimos 30 días' }] },
+  ];
+  const consulta = new URLSearchParams({ vista, ...aParams(seleccion), ...(q ? { q } : {}), v: String(version) });
+  const { datos, error, cargando } = useDatos<{ solicitudes: Solicitud[]; conteo: Conteo }>(`/admin/solicitudes?${consulta}`);
   const idSel = Number(params.get('id')) || datos?.solicitudes[0]?.id || 0;
   const elegir = (id: number) => setParams({ vista, id: String(id) }, { replace: true });
   const listo = (m: string, cambiaLista = false) => { setAviso(m); setVersion((v) => v + 1); if (cambiaLista) setParams({ vista }, { replace: true }); };
   const cambiarVista = (v: Vista) => { setAviso(''); setParams({ vista: v }, { replace: true }); };
   const c = datos?.conteo;
-  const chips: [Vista, string, number | undefined][] = [
-    ['por_atender', 'Por atender', c?.por_atender], ['en_curso', 'En curso', c?.en_curso], ['cotizaciones', 'Cotizaciones', c?.cotizaciones], ['resueltas', 'Resueltas', undefined],
-  ];
-  const vacio: Record<Vista, string> = {
-    por_atender: 'No hay solicitudes por atender.', en_curso: 'No hay solicitudes en curso.',
-    cotizaciones: 'No hay pedidos de cotización abiertos.', resueltas: 'Aún no hay solicitudes resueltas.',
-  };
+  const hayFiltros = Boolean(q) || Object.values(seleccion).some((v) => v.length);
+  const vacio: Record<Vista, string> = hayFiltros
+    ? { sin_responder: 'Ninguna solicitud coincide con la búsqueda.', respondidas: 'Ninguna solicitud coincide con la búsqueda.', resueltas: 'Ninguna solicitud coincide con la búsqueda.' }
+    : { sin_responder: 'Todo al día: no hay solicitudes sin responder.', respondidas: 'No hay solicitudes respondidas en curso.', resueltas: 'Aún no hay solicitudes resueltas.' };
 
   return (
     <div className="solicitudes">
-      <div className="barra-acciones">
-        <div className="chips" role="group" aria-label="Filtrar solicitudes">
-          {chips.map(([v, t, n]) => (
-            <button key={v} type="button" className={`chip ${vista === v ? 'activo' : ''}`} aria-pressed={vista === v} onClick={() => cambiarVista(v)}>
-              {t}{n !== undefined ? ` · ${n}` : ''}
-            </button>
-          ))}
-        </div>
-        <button type="button" className="boton secundario chico" title="Para pedidos que llegan por teléfono o WhatsApp" onClick={() => setAgregar(true)}>
-          <Plus size={18} aria-hidden="true" /> Agregar solicitud
+      <div className="solicitudes-cabecera">
+        <Pestanas<Vista> valor={vista} cambiar={cambiarVista} opciones={[
+          ['sin_responder', 'Sin responder', c?.sin_responder], ['respondidas', 'Respondidas', c?.respondidas], ['resueltas', 'Resueltas'],
+        ]} />
+        <button type="button" className="boton secundario" title="Para pedidos que llegan por teléfono o WhatsApp" onClick={() => setAgregar(true)}>
+          <Plus size={16} aria-hidden="true" /> Agregar solicitud
         </button>
       </div>
+      <BarraFiltros busqueda={texto} setBusqueda={setTexto} placeholder="Buscar por cliente, instalación o RUT"
+        filtros={filtros} seleccion={seleccion} cambiar={setSeleccion} mostrando={datos?.solicitudes.length} total={datos?.solicitudes.length} />
       <Aviso tipo="ok">{aviso}</Aviso>
       <Aviso>{error}</Aviso>
       {cargando && !datos ? <Cargando /> : datos && (datos.solicitudes.length === 0 && !idSel ? <Vacio>{vacio[vista]}</Vacio> : (
@@ -105,7 +109,7 @@ export default function Solicitudes() {
                         <small className="solicitud-sub">{s.instalacion ?? s.instalacion_codigo ?? 'Sin instalación'} · {s.cliente}</small>
                       </td>
                       <td><span className="solicitud-cuando">{hace(s.created_at)}</span>
-                        <small>{desdeInforme(s) ? 'desde un informe' : s.respuesta && vista !== 'resueltas' ? 'respondida' : POR_CANAL[s.canal] ?? CANALES[s.canal]}</small></td>
+                        <small>{desdeInforme(s) ? 'desde un informe' : POR_CANAL[s.canal] ?? CANALES[s.canal]}</small></td>
                       <td><span className="pasos-avance" aria-label={`Paso ${paso} de 3: ${texto.toLowerCase()}`}>
                         {[1, 2, 3].map((n) => <i key={n} className={n <= paso ? 'ok' : ''} />)}</span><small>{texto}</small></td>
                     </tr>
@@ -117,7 +121,7 @@ export default function Solicitudes() {
           {idSel ? <Detalle key={`${idSel}-${version}`} id={idSel} listo={listo} /> : null}
         </div>
       ))}
-      {agregar && <Agregar cerrar={() => setAgregar(false)} listo={(id) => { setAgregar(false); setParams({ vista: 'en_curso', id: String(id) }, { replace: true }); listo('Solicitud agregada'); }} />}
+      {agregar && <Agregar cerrar={() => setAgregar(false)} listo={(id) => { setAgregar(false); setParams({ vista: 'respondidas', id: String(id) }, { replace: true }); listo('Solicitud agregada'); }} />}
     </div>
   );
 }

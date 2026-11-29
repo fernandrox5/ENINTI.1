@@ -42,19 +42,39 @@ const VISTAS = {
   cotizaciones: `${ABIERTA} AND s.tipo = 'consulta'`,
   resueltas: "s.estado IN ('resuelta', 'cerrada')",
   pendientes: ABIERTA,
+  // Pestañas de la pantalla: sin responder (nadie contestó ni agendó), respondidas (abiertas con respuesta o visita)
+  sin_responder: `${ABIERTA} AND NOT ${CON_AVANCE}`,
+  respondidas: `${ABIERTA} AND ${CON_AVANCE}`,
 };
+const CANALES_F = ['plataforma', 'whatsapp', 'telefono', 'email', 'presencial'];
+const RECIBIDA = { hoy: "s.created_at >= date_trunc('day', now())", semana: "s.created_at >= now() - interval '7 days'", mes: "s.created_at >= now() - interval '30 days'" };
 
 router.get('/', async (req, res) => {
   const vista = req.query.vista === 'atendidas' ? 'resueltas' : Object.hasOwn(VISTAS, req.query.vista) ? req.query.vista : 'pendientes';
+  // Buscador y filtros: ?q= cliente, instalación o RUT · ?tipo=emergencia,mantencion,consulta · ?canal=plataforma,whatsapp · ?recibida=hoy|semana|mes
+  const condiciones = [VISTAS[vista]];
+  const params = [];
+  const q = String(req.query.q || '').trim();
+  if (q) {
+    params.push(`%${q}%`, `%${q.replace(/[.\s]/g, '')}%`);
+    condiciones.push(`(c.nombre ILIKE $${params.length - 1} OR i.nombre ILIKE $${params.length - 1} OR i.codigo ILIKE $${params.length - 1} OR c.rut ILIKE $${params.length})`);
+  }
+  const tipos = String(req.query.tipo || '').split(',').filter((t) => TIPOS.includes(t));
+  if (tipos.length) { params.push(tipos); condiciones.push(`s.tipo::text = ANY($${params.length}::text[])`); }
+  const canales = String(req.query.canal || '').split(',').filter((t) => CANALES_F.includes(t));
+  if (canales.length) { params.push(canales); condiciones.push(`s.canal = ANY($${params.length}::text[])`); }
+  if (RECIBIDA[req.query.recibida]) condiciones.push(RECIBIDA[req.query.recibida]);
   const { rows } = await pool.query(
-    `SELECT ${COLUMNAS} ${DESDE} WHERE ${VISTAS[vista]}
-     ORDER BY ${vista === 'resueltas' ? 's.updated_at DESC' : ORDEN} LIMIT 100`);
+    `SELECT ${COLUMNAS} ${DESDE} WHERE ${condiciones.join(' AND ')}
+     ORDER BY ${vista === 'resueltas' ? 's.updated_at DESC' : ORDEN} LIMIT 100`, params);
   const { rows: [conteo] } = await pool.query(
     `SELECT count(*) FILTER (WHERE ${ABIERTA})::int AS pendientes,
             count(*) FILTER (WHERE ${ABIERTA} AND s.tipo = 'emergencia')::int AS emergencias,
             count(*) FILTER (WHERE ${VISTAS.por_atender})::int AS por_atender,
             count(*) FILTER (WHERE ${VISTAS.en_curso})::int AS en_curso,
-            count(*) FILTER (WHERE ${VISTAS.cotizaciones})::int AS cotizaciones
+            count(*) FILTER (WHERE ${VISTAS.cotizaciones})::int AS cotizaciones,
+            count(*) FILTER (WHERE ${VISTAS.sin_responder})::int AS sin_responder,
+            count(*) FILTER (WHERE ${VISTAS.respondidas})::int AS respondidas
      FROM solicitudes s`);
   res.json({ solicitudes: rows, conteo });
 });
