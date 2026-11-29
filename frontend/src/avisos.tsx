@@ -1,6 +1,6 @@
 // Avisos después de una acción ("Pago registrado", "Excel descargado"…): aparecen abajo a la derecha
 // (abajo al centro en el celular), uno a la vez. Los de éxito se cierran solos a los 6 segundos;
-// los de error quedan hasta cerrarlos. Se llaman desde cualquier parte con avisar(...).
+// los de error quedan hasta cerrarlos. Una línea abajo muestra el tiempo que le queda. Se llaman desde cualquier parte con avisar(...).
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
@@ -29,11 +29,6 @@ export function Avisos() {
     window.addEventListener(EVENTO, llega);
     return () => window.removeEventListener(EVENTO, llega);
   }, []);
-  useEffect(() => {
-    if (!aviso || aviso.tipo === 'error') return;
-    const t = setTimeout(() => setAviso((a) => (a?.id === aviso.id ? null : a)), 6000);
-    return () => clearTimeout(t);
-  }, [aviso]);
   if (!aviso) return <div className="avisos" aria-live="polite" />;
   const Icono = ICONO[aviso.tipo];
   return (
@@ -43,6 +38,8 @@ export function Avisos() {
         <span className="aviso-flotante-texto">{aviso.texto}{aviso.sub && <small>{aviso.sub}</small>}</span>
         {aviso.accion && <button type="button" className="aviso-flotante-accion" onClick={() => { setAviso(null); navegar(aviso.accion!.ir); }}>{aviso.accion.texto}</button>}
         <button type="button" className="aviso-flotante-cerrar" aria-label="Cerrar aviso" onClick={() => setAviso(null)}><X size={16} /></button>
+        {/* Línea que se llena en 6 segundos; al completarse el aviso se cierra (se pausa con el mouse encima) */}
+        {aviso.tipo !== 'error' && <span className="aviso-flotante-tiempo" aria-hidden="true" onAnimationEnd={() => setAviso((a) => (a?.id === aviso.id ? null : a))} />}
       </div>
     </div>
   );

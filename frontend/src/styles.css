@@ -1470,3 +1470,13 @@ a:hover { color: var(--dorado); }
 @media (prefers-reduced-motion: reduce) { .aviso-flotante { animation: none; } }
 /* En el celular va abajo al centro, encima de la barra inferior del portal y del técnico */
 @media (max-width: 760px) { .avisos { left: 16px; right: 16px; bottom: 84px; align-items: center; } }
+/* Línea de tiempo del aviso: se llena en 6 s y al terminar lo cierra; se pausa con el mouse o el teclado encima */
+.aviso-flotante { position: relative; overflow: hidden; }
+.aviso-flotante-tiempo { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left; transform: scaleX(0); background: currentColor; opacity: .9; animation: aviso-tiempo 6s linear forwards; }
+.aviso-flotante.ok .aviso-flotante-tiempo { color: #6fd39a; }
+.aviso-flotante.atencion .aviso-flotante-tiempo { color: var(--amarillo); }
+.aviso-flotante.proceso .aviso-flotante-tiempo { color: #8db8f2; }
+.aviso-flotante:hover .aviso-flotante-tiempo, .aviso-flotante:focus-within .aviso-flotante-tiempo { animation-play-state: paused; }
+@keyframes aviso-tiempo { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .aviso-flotante-tiempo { animation-name: aviso-tiempo-quieto; } }
+@keyframes aviso-tiempo-quieto { from { opacity: .9; } to { opacity: .9; } }
