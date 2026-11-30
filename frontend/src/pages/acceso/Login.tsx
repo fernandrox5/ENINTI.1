@@ -1,10 +1,21 @@
-// Ingreso (Supabase Auth): tarjeta central sobre fondo con las flechas de Syntia
+// Ingreso (Supabase Auth) con el diseño "Syntia · login amarillo": panel amarillo con el logo, el mensaje y la foto
+// de una instalación; a la derecha el formulario. "Recordarme" mantiene la sesión 15 días.
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Lock, Mail } from 'lucide-react';
 import { api, type Sesion } from '../../api';
 import { useSesion } from '../../sesion';
-import { Logo } from '../../componentes';
+
+// Logo de Syntia del diseño (la "S" de trazo)
+function LogoS({ tamano = 54, color = '#22262C' }: { tamano?: number; color?: string }) {
+  return (
+    <svg width={tamano} height={tamano} viewBox="0 0 100 100" fill="none" role="img" aria-label="Syntia">
+      <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" stroke={color} strokeWidth="15" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// "VANTAGE" con las A como triángulos abiertos
+const A = () => <svg width="8.9" height="10.1" viewBox="0 0 160 182" fill="none" aria-hidden="true"><path d="M8 175L80 14L152 175" stroke="#fff" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 export default function Login() {
   const { usuario, entrar } = useSesion();
@@ -36,62 +47,75 @@ export default function Login() {
   };
 
   return (
-    <div className="ingreso">
-      {/* Decoración: flechas, barras y puntos (no se leen en voz alta) */}
-      <div className="ingreso-fondo" aria-hidden="true">
-        <svg className="ingreso-flechas" viewBox="0 0 300 240"><path d="M-60 20h90l100 100-100 100h-90l100-100z" fill="#FFE7A3" /><path d="M70 20h90l100 100-100 100H70l100-100z" fill="#FFE7A3" opacity="0.85" /></svg>
-        <svg className="ingreso-barras" viewBox="0 0 120 100"><rect x="0" y="36" width="20" height="64" rx="3" /><rect x="30" y="0" width="20" height="100" rx="3" /><rect x="60" y="60" width="20" height="40" rx="3" /><rect x="90" y="22" width="20" height="78" rx="3" /></svg>
-        <svg className="ingreso-puntos" viewBox="0 0 88 60">{[0, 1, 2].flatMap((f) => [0, 1, 2, 3].map((c) => <rect key={`${f}${c}`} x={c * 24} y={f * 24} width="12" height="12" rx="3" />))}</svg>
-        <svg className="ingreso-contorno" viewBox="0 0 240 200"><path d="M10 10l100 90-100 90 30-90zM100 10l100 90-100 90 30-90z" fill="none" strokeWidth="9" strokeLinejoin="round" /></svg>
-      </div>
-
-      <main className="ingreso-tarjeta">
-        <div className="ingreso-logo"><Logo variante="linea" tamano={32} /></div>
-        <form className="ingreso-form" onSubmit={enviar} noValidate>
-          <h1>Iniciar sesión</h1>
-
-          <label className="ingreso-campo">
-            <span className="ingreso-etiqueta">Correo electrónico</span>
-            <span className="ingreso-caja">
-              <Mail size={18} aria-hidden="true" />
-              <input type="email" autoComplete="email" inputMode="email" placeholder="nombre@correo.cl" required
-                value={correo} onChange={(e) => setCorreo(e.target.value)} />
-            </span>
-          </label>
-
-          <label className="ingreso-campo">
-            <span className="ingreso-etiqueta">Contraseña</span>
-            <span className="ingreso-caja">
-              <Lock size={18} aria-hidden="true" />
-              <input type={mostrar ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" required
-                value={password} onChange={(e) => setPassword(e.target.value)} />
-              <button type="button" className="ingreso-mostrar" onClick={() => setMostrar(!mostrar)}
-                aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{mostrar ? 'Ocultar' : 'Mostrar'}</button>
-            </span>
-          </label>
-
-          <div className="ingreso-opciones">
-            <label className="check">
-              <input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
-              <span>Recordar sesión por 15 días</span>
-            </label>
-            <Link to="/recuperar" className="ingreso-enlace">Recuperar contraseña</Link>
+    <div className="lg-pantalla">
+      <section className="lg-panel">
+        <svg className="lg-anillo" width="430" height="430" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+          <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" stroke="#F7D98E" strokeWidth="15" strokeLinecap="round" />
+        </svg>
+        <div className="lg-arriba">
+          <div className="lg-marca"><LogoS /><span>Syntia</span></div>
+          <div className="lg-mensaje">
+            <h1>Tus clientes y sus instalaciones, en un solo lugar</h1>
+            <p>La ficha de cada cliente con sus instalaciones, suscripciones y mantenciones de Eninti, siempre al día.</p>
           </div>
+        </div>
+        <figure className="lg-foto">
+          <img src="/ingreso-foto.jpg" alt="Paneles solares instalados sobre una cubierta metálica al atardecer" />
+          <span className="lg-calido" />
+          <span className="lg-degradado" />
+          <span className="lg-sombra" />
+          <figcaption className="lg-pie">
+            <span className="lg-quien"><b>Eninti</b><span>Energía solar · Zona norte</span></span>
+            <span className="lg-por">by <span className="lg-vantage" role="img" aria-label="VANTAGE">V<A />NT<A />GE</span></span>
+          </figcaption>
+        </figure>
+      </section>
 
-          {mensaje && !error && <p className="aviso aviso-ok" role="status">{mensaje}</p>}
-          {error && <p className="aviso aviso-error" role="alert">{error}</p>}
+      <section className="lg-lado">
+        <main className="lg-caja">
+          <h2>Hola de nuevo</h2>
+          <p className="lg-intro">Inicia sesión para continuar con la administración de Eninti.</p>
 
-          <button className="boton primario" disabled={enviando}>{enviando ? 'Ingresando…' : 'Ingresar'}</button>
+          <form onSubmit={enviar} noValidate>
+            <label className="lg-etiqueta" htmlFor="lg-correo">Correo electrónico</label>
+            <div className="lg-campo">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M3 7l9 6 9-6" /></svg>
+              <input id="lg-correo" type="email" autoComplete="username" inputMode="email" placeholder="nombre@eninti.cl" maxLength={60} required
+                value={correo} onChange={(e) => setCorreo(e.target.value)} />
+            </div>
 
-          <div className="ingreso-separador"><span>o</span></div>
+            <label className="lg-etiqueta" htmlFor="lg-clave">Contraseña</label>
+            <div className="lg-campo">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+              <input id="lg-clave" type={mostrar ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••" maxLength={128} required
+                value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button type="button" className="lg-mostrar" onClick={() => setMostrar(!mostrar)}
+                aria-label={mostrar ? 'Ocultar contraseña' : 'Mostrar contraseña'}>{mostrar ? 'Ocultar' : 'Mostrar'}</button>
+            </div>
 
-          <Link to="/acceso" className="boton secundario ingreso-acceso">¿Primera vez? <strong>Pedir acceso</strong></Link>
+            <div className="lg-fila">
+              <label title="Tu sesión queda abierta 15 días en este equipo">
+                <input type="checkbox" className="lg-oculto" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />
+                <span className={`lg-check ${recordar ? 'on' : ''}`} aria-hidden="true">
+                  {recordar && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#22262C" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6L9 17l-5-5" /></svg>}
+                </span>
+                Recordarme
+              </label>
+              <Link to="/recuperar">¿Olvidaste tu contraseña?</Link>
+            </div>
 
-          <p className="ingreso-legal">
-            Al ingresar se aceptan los <Link to="/terminos">Términos de uso</Link> y la <Link to="/privacidad">Política de privacidad</Link>.
-          </p>
-        </form>
-      </main>
+            {mensaje && !error && <p className="lg-aviso ok" role="status">{mensaje}</p>}
+            {error && <p className="lg-aviso error" role="alert">{error}</p>}
+
+            <button className="lg-boton" disabled={enviando}>{enviando ? 'Ingresando…' : 'Continuar'}</button>
+          </form>
+
+          <div className="lg-separador">o</div>
+          <Link to="/acceso" className="lg-boton2">¿Primera vez? Pide tu acceso</Link>
+
+          <p className="lg-legal">Al continuar aceptas los <Link to="/terminos">Términos de uso</Link> y la <Link to="/privacidad">Política de privacidad</Link>.</p>
+        </main>
+      </section>
     </div>
   );
 }
