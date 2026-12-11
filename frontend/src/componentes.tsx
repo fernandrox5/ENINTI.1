@@ -5,13 +5,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, CalendarDays, Check, ChevronLeft, Clock, Loader2, MinusCircle, X, type LucideIcon } from 'lucide-react';
 
 // Logo de Syntia: dos flechas amarillas y el nombre (sin círculo de fondo)
-// variante "amarilla": flechas rellenas (ingreso) · "linea": flechas oscuras de trazo con "Syntia." (menús)
+// variante "amarilla": flechas rellenas · "linea": la S de Syntia en trazo oscuro con "Syntia." (menús y acceso)
 export function Logo({ tamano = 30, texto = true, variante = 'amarilla' }: { tamano?: number; texto?: boolean; variante?: 'amarilla' | 'linea' }) {
   if (variante === 'linea') {
     return (
       <span className="logo">
-        <svg width={tamano} height={tamano} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 5l7 7-7 7M12 5l7 7-7 7" />
+        <svg width={tamano} height={tamano} viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="15" strokeLinecap="round" aria-hidden="true">
+          <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" />
         </svg>
         {texto && <span className="logo-texto">Syntia.</span>}
       </span>

@@ -4,15 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, type Sesion } from '../../api';
 import { useSesion } from '../../sesion';
-
-// Logo de Syntia del diseño (la "S" de trazo)
-function LogoS({ tamano = 54, color = '#22262C' }: { tamano?: number; color?: string }) {
-  return (
-    <svg width={tamano} height={tamano} viewBox="0 0 100 100" fill="none" role="img" aria-label="Syntia">
-      <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" stroke={color} strokeWidth="15" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { Logo } from '../../componentes';
 
 // "VANTAGE" con las A como triángulos abiertos
 const A = () => <svg width="8.9" height="10.1" viewBox="0 0 160 182" fill="none" aria-hidden="true"><path d="M8 175L80 14L152 175" stroke="#fff" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -53,7 +45,7 @@ export default function Login() {
           <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" stroke="#F7D98E" strokeWidth="15" strokeLinecap="round" />
         </svg>
         <div className="lg-arriba">
-          <div className="lg-marca"><LogoS /><span>Syntia</span></div>
+          <div className="lg-marca"><Logo variante="linea" tamano={54} /></div>
           <div className="lg-mensaje">
             <h1>Tus clientes y sus instalaciones, en un solo lugar</h1>
             <p>La ficha de cada cliente con sus instalaciones, suscripciones y mantenciones de Eninti, siempre al día.</p>

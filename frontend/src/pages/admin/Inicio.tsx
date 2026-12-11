@@ -103,9 +103,7 @@ export default function Inicio() {
 
       <aside className="inicio-lateral" aria-label="ENINTI">
         <div className="empresa">
-          <span className="empresa-sello" aria-hidden="true">
-            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1E1E1E" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5l7 7-7 7M12 5l7 7-7 7" /></svg>
-          </span>
+          <span className="empresa-sello"><img src="/eninti-sol.jpg?v=1" alt="Logo de ENINTI" /></span>
           <strong className="empresa-nombre">ENINTI</strong>
           <span className="suave">Energía solar · Zona norte</span>
           <div className="empresa-cifras">
