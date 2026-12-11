@@ -1128,6 +1128,9 @@ a:hover { color: var(--dorado); }
 .para-hoy-fila:first-of-type { border-top: 0; }
 .para-hoy-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .para-hoy-texto small { color: var(--gris); font-size: 13px; padding-left: 23px; }
+.para-hoy-mas { display: block; width: 100%; padding: 13px 20px; border: 0; border-top: 1px solid var(--linea-2); background: none; font: inherit; font-size: 14px; font-weight: 500; color: var(--texto, #1d1d1f); cursor: pointer; border-radius: 0 0 var(--radio-grande) var(--radio-grande); }
+.para-hoy-mas:hover { background: var(--fondo-2, #f7f7f9); }
+.para-hoy-mas:focus-visible { outline: 2px solid var(--amarillo); outline-offset: -2px; }
 .kpis-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); border: 1px solid var(--linea); border-radius: var(--radio-grande); background: #fff; }
 .kpis-fila > div { display: flex; flex-direction: column; gap: 8px; padding: 22px 24px; border-right: 1px solid var(--linea); }
 .kpis-fila > div:last-child { border-right: 0; }

@@ -8,6 +8,9 @@ import { TIPOS_MANTENCION, fechaCorta, pesos } from '../../formato';
 import RegistrarGestion from './clientes/RegistrarGestion';
 import { avisar } from '../../avisos';
 
+// Pendientes que se muestran antes de "Ver más"
+const VISIBLES = 4;
+
 interface Visita { id: number; tipo: string; fecha_programada: string; hora_inicio: string | null; instalacion: string; cliente: string; tecnico: string | null }
 interface Llamar {
   clave: string; motivo: 'pago' | 'vence' | 'cerrada'; cliente_id: number; cliente: string; telefono: string | null; instalacion: string;
@@ -38,6 +41,7 @@ const TIPO_SOLICITUD: Record<string, string> = { mantencion: 'mantención', cons
 export default function Inicio() {
   const { datos: d, error, cargando, recargar } = useDatos<Datos>('/admin/inicio');
   const [anotar, setAnotar] = useState<Llamar | null>(null);
+  const [verTodos, setVerTodos] = useState(false);
   if (cargando && !d) return <Cargando />;
   if (!d) return <Aviso>{error || 'No se pudo cargar el inicio.'}</Aviso>;
 
@@ -63,7 +67,7 @@ export default function Inicio() {
       <div className="inicio-principal">
         <section className="tarjeta para-hoy" aria-label="Para hacer hoy">
           <header className="para-hoy-cabecera"><h2>Para hacer hoy</h2><span className="suave">{pendientes.length ? `${pendientes.length} ${pendientes.length === 1 ? 'pendiente' : 'pendientes'}` : 'Sin pendientes'}</span></header>
-          {pendientes.length === 0 ? <div className="para-hoy-fila"><Etiqueta tono="buena">Todo al día</Etiqueta></div> : pendientes.map((x) => (
+          {pendientes.length === 0 ? <div className="para-hoy-fila"><Etiqueta tono="buena">Todo al día</Etiqueta></div> : (verTodos ? pendientes : pendientes.slice(0, VISIBLES)).map((x) => (
             <div key={x.clave} className="para-hoy-fila">
               <span className="para-hoy-texto"><Etiqueta tono={x.tono}>{x.titulo}</Etiqueta><small>{x.detalle}</small></span>
               {x.llamar
@@ -71,6 +75,11 @@ export default function Inicio() {
                 : <Link to={x.a!} className={`boton chico ${x.tono === 'mala' ? 'primario' : 'secundario'}`}>{x.accion}</Link>}
             </div>
           ))}
+          {pendientes.length > VISIBLES && (
+            <button type="button" className="para-hoy-mas" aria-expanded={verTodos} onClick={() => setVerTodos(!verTodos)}>
+              {verTodos ? 'Ver menos' : `Ver ${pendientes.length - VISIBLES} más`}
+            </button>
+          )}
         </section>
 
         <section className="kpis-fila" aria-label="Indicadores">
