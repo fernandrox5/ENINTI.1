@@ -4,7 +4,7 @@ import nodemailer from 'nodemailer';
 
 // El logo se carga desde el sitio publicado. Antes iba incrustado como adjunto y en algunos
 // celulares aparecía abajo como archivo en vez de arriba como logo.
-const LOGO_URL = 'https://syntia-iota.vercel.app/syntia-logo.png';
+const LOGO_URL = 'https://syntia-iota.vercel.app/syntia-logo.png?v=3';
 
 let transporte;
 export function smtp() {
@@ -39,7 +39,7 @@ export function plantilla({ titulo, parrafos = [], boton, pie }) {
   return `<!doctype html><html lang="es"><body style="margin:0;background:#f5f5f7;font-family:Poppins,Arial,Helvetica,sans-serif;color:#1d1d1f">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:16px;overflow:hidden">
-  <tr><td style="padding:22px 24px 18px;border-bottom:4px solid #ffcc00"><img src="${LOGO_URL}" alt="Syntia" width="140" height="51" style="display:block;border:0;height:51px;width:140px"></td></tr>
+  <tr><td style="padding:22px 24px 18px;border-bottom:4px solid #ffcc00"><img src="${LOGO_URL}" alt="Syntia" width="140" height="41" style="display:block;border:0;height:41px;width:140px"></td></tr>
   <tr><td style="padding:24px">
     <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3">${escapar(titulo)}</h1>
     ${cuerpo}${accion}

@@ -2,7 +2,6 @@
 // clientes; si el correo está en su ficha, le llega la invitación para activar su cuenta.
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeyRound } from 'lucide-react';
 import { api } from '../../api';
 import { Aviso, Campo, Volver } from '../../componentes';
 import MarcoIngreso from './MarcoIngreso';
@@ -32,7 +31,6 @@ export default function PedirAcceso() {
     <MarcoIngreso>
       <Volver a="/login" />
       <form className="acceso-form" onSubmit={enviar} noValidate>
-        <span className="icono-cuadro"><KeyRound size={24} /></span>
         <h1 className="acceso-titulo">Pedir acceso</h1>
         <p className="acceso-texto">
           Si eres cliente de ENINTI, escribe el correo que diste al contratar tu instalación y te enviaremos un enlace para activar tu cuenta.

@@ -1,7 +1,6 @@
 // Mockup 003: ¿Olvidaste tu contraseña?
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock } from 'lucide-react';
 import { api } from '../../api';
 import { Aviso, Campo, Volver } from '../../componentes';
 import MarcoIngreso from './MarcoIngreso';
@@ -31,7 +30,6 @@ export default function Recuperar() {
     <MarcoIngreso>
       <Volver a="/login" />
       <form className="acceso-form" onSubmit={enviar} noValidate>
-        <span className="icono-cuadro"><Lock size={24} /></span>
         <h1 className="acceso-titulo">¿Olvidaste tu contraseña?</h1>
         <p className="acceso-texto">Escribe el correo con el que ingresas a Syntia y te enviaremos un enlace para crear una nueva.</p>
         <Campo etiqueta="Correo electrónico" type="email" autoComplete="email" inputMode="email" value={correo} onChange={(e) => setCorreo(e.target.value)} />

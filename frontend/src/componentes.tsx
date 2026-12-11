@@ -4,15 +4,24 @@ import { avisar } from './avisos';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, CalendarDays, Check, ChevronLeft, Clock, Loader2, MinusCircle, X, type LucideIcon } from 'lucide-react';
 
+// Marca de Syntia: la S circular con dos barras (en el color del texto: negro en la app)
+export const S_SYNTIA = 'M1533 567A695 695 0 0 0 270 965A290 293 0 0 0 563 1258L1095 1258A116 116 0 0 0 1095 1026L563 1026A61 61 0 0 1 502 965A463 463 0 0 1 1323 673Z';
+export function MarcaSyntia({ tamano = 30, color = 'currentColor', className }: { tamano?: number; color?: string; className?: string }) {
+  return (
+    <svg className={className} width={tamano} height={tamano} viewBox="260 263 1410 1405" aria-hidden="true">
+      <path d={S_SYNTIA} fill={color} />
+      <path d={S_SYNTIA} fill={color} transform="rotate(180 965 965)" />
+    </svg>
+  );
+}
+
 // Logo de Syntia: dos flechas amarillas y el nombre (sin círculo de fondo)
-// variante "amarilla": flechas rellenas · "linea": la S de Syntia en trazo oscuro con "Syntia." (menús y acceso)
+// variante "amarilla": flechas rellenas · "linea": la S circular de Syntia en negro con "Syntia." (menús y acceso)
 export function Logo({ tamano = 30, texto = true, variante = 'amarilla' }: { tamano?: number; texto?: boolean; variante?: 'amarilla' | 'linea' }) {
   if (variante === 'linea') {
     return (
       <span className="logo">
-        <svg width={tamano} height={tamano} viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="15" strokeLinecap="round" aria-hidden="true">
-          <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" />
-        </svg>
+        <MarcaSyntia tamano={tamano} />
         {texto && <span className="logo-texto">Syntia.</span>}
       </span>
     );

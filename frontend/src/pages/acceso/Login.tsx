@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, type Sesion } from '../../api';
 import { useSesion } from '../../sesion';
-import { Logo } from '../../componentes';
+import { Logo, MarcaSyntia } from '../../componentes';
 
 // "VANTAGE" con las A como triángulos abiertos
 const A = () => <svg width="8.9" height="10.1" viewBox="0 0 160 182" fill="none" aria-hidden="true"><path d="M8 175L80 14L152 175" stroke="#fff" strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -41,9 +41,7 @@ export default function Login() {
   return (
     <div className="lg-pantalla">
       <section className="lg-panel">
-        <svg className="lg-anillo" width="430" height="430" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-          <path d="M74 32A20 20 0 1 0 50 50A20 20 0 1 1 26 68" stroke="#F7D98E" strokeWidth="15" strokeLinecap="round" />
-        </svg>
+        <MarcaSyntia className="lg-anillo" tamano={430} color="#F7D98E" />
         <div className="lg-arriba">
           <div className="lg-marca"><Logo variante="linea" tamano={54} /></div>
           <div className="lg-mensaje">
