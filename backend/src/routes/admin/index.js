@@ -12,6 +12,7 @@ import inicio from './inicio.js';
 import configuracion from './configuracion.js';
 import reportes from './reportes.js';
 import notificaciones from './notificaciones.js';
+import equipos from './equipos.js';
 
 const router = Router();
 router.use(general);
@@ -26,5 +27,6 @@ router.use('/inicio', inicio);
 router.use('/configuracion', configuracion);
 router.use('/reportes', reportes);
 router.use('/notificaciones', notificaciones);
+router.use('/equipos', equipos);
 
 export default router;

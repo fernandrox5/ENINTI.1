@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Home, Users, LayoutGrid, RefreshCw, CreditCard, CalendarDays, Inbox, BarChart3, Settings,
+  Home, Users, LayoutGrid, RefreshCw, CreditCard, CalendarDays, Inbox, BarChart3, Settings, Cpu,
   Search, Menu, LogOut, X, CircleHelp,
 } from 'lucide-react';
 import { api } from '../api';
@@ -19,7 +19,7 @@ const TITULOS: [RegExp, string][] = [
   [/^\/admin\/?$/, 'Inicio'], [/^\/admin\/clientes/, 'Clientes'], [/^\/admin\/instalaciones\/nueva/, 'Agregar cliente'],
   [/^\/admin\/instalaciones/, 'Instalaciones'], [/^\/admin\/suscripciones/, 'Suscripciones'], [/^\/admin\/pagos\/registrar/, 'Registrar pago'],
   [/^\/admin\/pagos/, 'Pagos'], [/^\/admin\/mantenciones/, 'Mantenciones'], [/^\/admin\/solicitudes/, 'Solicitudes'],
-  [/^\/admin\/reportes/, 'Reportes'], [/^\/admin\/configuracion/, 'Configuración'],
+  [/^\/admin\/equipos/, 'Equipos'], [/^\/admin\/reportes/, 'Reportes'], [/^\/admin\/configuracion/, 'Configuración'],
 ];
 export const tituloDe = (ruta: string) => TITULOS.find(([r]) => r.test(ruta))?.[1] ?? 'Syntia';
 
@@ -27,6 +27,7 @@ const MENU = [
   { a: '/admin', texto: 'Inicio', icono: Home, fin: true },
   { a: '/admin/clientes', texto: 'Clientes', icono: Users },
   { a: '/admin/instalaciones', texto: 'Instalaciones', icono: LayoutGrid },
+  { a: '/admin/equipos', texto: 'Equipos', icono: Cpu },
   { a: '/admin/suscripciones', texto: 'Suscripciones', icono: RefreshCw },
   { a: '/admin/pagos', texto: 'Pagos', icono: CreditCard, contador: 'pagos_por_validar' as const },
   { a: '/admin/mantenciones', texto: 'Mantenciones', icono: CalendarDays },

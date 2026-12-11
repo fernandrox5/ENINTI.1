@@ -1738,3 +1738,15 @@ a:hover { color: var(--dorado); }
 .empresa-sello img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .lg-marca .logo { gap: 14px; color: #22262C; }
 .lg-marca .logo-texto { font-size: 34px; }
+/* ---------- Equipos: barra de vida útil usada ---------- */
+.vida-celda { min-width: 200px; }
+.vida-barra { display: block; height: 8px; border-radius: 99px; background: var(--linea-2); overflow: hidden; margin-bottom: 6px; }
+.vida-relleno { display: block; height: 100%; border-radius: 99px; background: var(--verde); }
+.vida-relleno.revisar { background: var(--amarillo); }
+.vida-relleno.cambiar { background: var(--rojo); }
+.vida-relleno.retirado, .vida-relleno.sin_datos { background: #c9d1d6; }
+.vida-texto { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.vida-texto strong { font-weight: 600; color: var(--texto); }
+.vida-texto small { margin: 0 !important; }
+.kpis button.kpi { font: inherit; text-align: left; cursor: pointer; }
+.kpis button.kpi:hover { background: var(--fondo); }

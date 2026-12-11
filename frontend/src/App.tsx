@@ -23,6 +23,7 @@ import Mantenciones from './pages/admin/mantenciones/Mantenciones';
 import MantencionDetalle from './pages/admin/mantenciones/MantencionDetalle';
 import { MantencionesPortal, MantencionPortal } from './pages/portal/Mantenciones';
 import Solicitudes from './pages/admin/solicitudes/Solicitudes';
+import Equipos from './pages/admin/equipos/Equipos';
 import { SolicitudesPortal, SolicitudPortal } from './pages/portal/Solicitudes';
 import InicioAdmin from './pages/admin/Inicio';
 import Configuracion from './pages/admin/configuracion/Configuracion';
@@ -77,6 +78,7 @@ export default function App() {
             <Route path="mantenciones" element={<Mantenciones />} />
             <Route path="mantenciones/:id" element={<MantencionDetalle />} />
             <Route path="solicitudes" element={<Solicitudes />} />
+            <Route path="equipos" element={<Equipos />} />
             <Route path="reportes" element={<Reportes />} />
             <Route path="configuracion" element={<Configuracion />} />
           </Route>
