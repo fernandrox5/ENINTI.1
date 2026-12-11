@@ -14,11 +14,11 @@ const VISIBLES = 4;
 interface Visita { id: number; tipo: string; fecha_programada: string; hora_inicio: string | null; instalacion: string; cliente: string; tecnico: string | null }
 interface Llamar {
   clave: string; motivo: 'pago' | 'vence' | 'cerrada'; cliente_id: number; cliente: string; telefono: string | null; instalacion: string;
-  suscripcion_id: number | null; dias: number; detalle: string;
+  suscripcion_id: number | null; dias: number; detalle: string; atrasado?: boolean;
 }
 interface Datos {
   vigentes: number; ingreso_mensual: number; cobrado_mes: number; sin_plan: number; semana: number; por_validar: number;
-  pagos_pendientes: unknown[]; para_llamar: Llamar[];
+  pagos_pendientes: unknown[]; por_cobrar: number; atrasados: number; para_llamar: Llamar[];
   solicitudes: { id: number; tipo: string; created_at: string; cliente: string; instalacion: string | null }[];
   emergencias_lista: { id: number; created_at: string; cliente: string; instalacion: string | null }[];
   atrasadas_lista: Visita[]; sin_tecnico_lista: Visita[]; proximas: Visita[];
@@ -51,7 +51,7 @@ export default function Inicio() {
     ...d.atrasadas_lista.map((m) => ({ clave: `a${m.id}`, tono: 'alerta' as Tono, titulo: 'Informe atrasado', detalle: `${m.instalacion} · visita del ${fechaCorta(m.fecha_programada)}${m.tecnico ? ` · ${m.tecnico}` : ''}`, accion: 'Revisar visita', a: `/admin/mantenciones/${m.id}` })),
     ...d.para_llamar.map((x) => ({
       clave: x.clave, tono: (x.motivo === 'vence' ? 'alerta' : x.motivo === 'pago' ? 'mala' : 'neutra') as Tono,
-      titulo: x.motivo === 'vence' ? (x.dias <= 0 ? 'Plan vence hoy' : `Plan por vencer en ${x.dias} ${x.dias === 1 ? 'día' : 'días'}`) : x.motivo === 'pago' ? 'Pago pendiente' : 'Cliente por recuperar',
+      titulo: x.motivo === 'vence' ? (x.dias <= 0 ? 'Plan vence hoy' : `Plan por vencer en ${x.dias} ${x.dias === 1 ? 'día' : 'días'}`) : x.motivo === 'pago' ? (x.atrasado ? 'Pago atrasado' : 'Pago pendiente') : 'Cliente por recuperar',
       detalle: [x.cliente, x.instalacion, x.telefono].filter(Boolean).join(' · '), accion: 'Anotar llamada', llamar: x,
     })),
     ...d.solicitudes.filter((s) => s.tipo !== 'emergencia').map((s) => ({ clave: `s${s.id}`, tono: 'info' as Tono, titulo: `Solicitud nueva de ${TIPO_SOLICITUD[s.tipo] ?? 'mantención'}`, detalle: [s.cliente, s.instalacion, hace(s.created_at)].filter(Boolean).join(' · '), accion: 'Responder', a: `/admin/solicitudes?id=${s.id}` })),
@@ -83,9 +83,15 @@ export default function Inicio() {
         </section>
 
         <section className="kpis-fila" aria-label="Indicadores">
-          <div><span className="lab">Suscripciones activas</span><strong>{d.vigentes}</strong><Link to="/admin/suscripciones" className="enlace">{pesos(d.ingreso_mensual)} al mes ›</Link></div>
-          <div><span className="lab">Cobrado este mes</span><strong>{pesos(d.cobrado_mes)}</strong><Link to="/admin/pagos" className="enlace">Ver pagos ›</Link></div>
-          <div><span className="lab">Pagos pendientes</span><strong>{d.pagos_pendientes.length}</strong><Link to="/admin/pagos" className="enlace">Ver pagos ›</Link></div>
+          <div><span className="lab">Suscripciones activas</span><strong>{d.vigentes}</strong>
+            <span className="kpi-detalle">{d.vigentes - d.pagos_pendientes.length} al día · {d.pagos_pendientes.length} con pago pendiente</span>
+            <Link to="/admin/suscripciones" className="enlace">{pesos(d.ingreso_mensual)} al mes ›</Link></div>
+          <div><span className="lab">Cobrado este mes</span><strong>{pesos(d.cobrado_mes)}</strong>
+            <span className="kpi-detalle">Dinero recibido en el mes</span>
+            <Link to="/admin/pagos" className="enlace">Ver pagos ›</Link></div>
+          <div><span className="lab">Pagos pendientes</span><strong className={d.pagos_pendientes.length ? 'kpi-malo' : undefined}>{d.pagos_pendientes.length}</strong>
+            <span className="kpi-detalle">{d.pagos_pendientes.length ? `${pesos(d.por_cobrar)} por cobrar${d.atrasados ? ` · ${d.atrasados} ${d.atrasados === 1 ? 'atrasado' : 'atrasados'}` : ''}` : 'Todos al día'}</span>
+            <Link to="/admin/suscripciones?vista=pendientes" className="enlace">Ver quiénes ›</Link></div>
           <div><span className="lab">Visitas esta semana</span><strong>{d.semana}</strong><Link to="/admin/mantenciones" className="enlace">Ver agenda ›</Link></div>
         </section>
 

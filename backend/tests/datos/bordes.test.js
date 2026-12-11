@@ -40,14 +40,16 @@ describe('Regla 5 · Registrar y anular un pago se refleja de inmediato', () => 
     const inicio = (await admin.get('/api/admin/inicio')).body;
     expect(await control(t.base.db, 'cobrado_mes')).toBe(120000);
     expect(inicio.cobrado_mes).toBe(120000);
-    expect(inicio.pagos_pendientes).toHaveLength(0);
+    // Queda solo la atrasada: la de $20.000 ya no está pendiente
+    expect(inicio.pagos_pendientes).toHaveLength(1);
+    expect(inicio.pagos_pendientes.some((p) => String(p.suscripcion_id) === String(v6))).toBe(false);
     expect((await admin.get('/api/admin/pagos/resumen?mes=2026-11')).body.cobrado).toBe(120000);
   });
-  it('CP-PAG-11 · Anular ese pago: vuelve a $100.000 y a 1 pendiente', async () => {
+  it('CP-PAG-11 · Anular ese pago: vuelve a $100.000 y a 2 pendientes (en plazo + atrasada)', async () => {
     expect((await admin.post(`/api/admin/pagos/${pagoId}/anular`, { motivo: 'Prueba' })).status).toBe(200);
     const inicio = (await admin.get('/api/admin/inicio')).body;
     expect(inicio.cobrado_mes).toBe(100000);
-    expect(inicio.pagos_pendientes).toHaveLength(1);
+    expect(inicio.pagos_pendientes).toHaveLength(2);
     // El pago anulado no se borra: queda registrado con su motivo (A08)
     const { rows: [p] } = await t.base.db.query(`select estado, motivo_anulacion from pagos where id = ${pagoId}`);
     expect(p).toEqual({ estado: 'anulado', motivo_anulacion: 'Prueba' });

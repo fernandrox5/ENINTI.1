@@ -1,6 +1,6 @@
 // T-21 · Mockup 072: listado de suscripciones por estado (vigentes, vencidas, cerradas) y situación de pago
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Info } from 'lucide-react';
 import { useDatos } from '../../../useDatos';
 import { Aviso, Cargando, Etiqueta, Vacio, type Tono } from '../../../componentes';
@@ -15,13 +15,13 @@ export interface FilaSuscripcion {
   cliente_id: number; cliente_nombre: string; instalacion_id: number; instalacion_codigo: string; instalacion_nombre: string | null; direccion: string;
   tiene_siguiente: boolean; monto_pactado: number; periodos_pagados: number | null; periodos_totales: number | null;
 }
-interface Listado { suscripciones: FilaSuscripcion[]; total: number; pagina: number; por_pagina: number; conteo: Record<Vista, number>; resumen: { ingreso_mensual: number; cerradas_mes: number } }
+interface Listado { suscripciones: FilaSuscripcion[]; total: number; pagina: number; por_pagina: number; conteo: Record<Vista, number>; resumen: { ingreso_mensual: number; cerradas_mes: number; por_cobrar: number; atrasados: number } }
 
 const VISTAS: [Vista, string][] = [['vigentes', 'Vigentes'], ['por_vencer', 'Por vencer'], ['pendientes', 'Pago pendiente'], ['terminadas', 'Terminadas']];
 
-// "Al día", "Pago pendiente", "Pago por validar"
-export function situacionPago(s: { periodos_adeudados: number; pagos_por_validar: number }): [Tono, string] {
-  if (s.periodos_adeudados > 0) return ['mala', 'Pago pendiente'];
+// "Al día", "Pago pendiente", "Pago por validar" (pago_pendiente viene del servidor: la misma regla de Inicio y Reportes)
+export function situacionPago(s: { periodos_adeudados: number; pagos_por_validar: number; pago_pendiente?: boolean; pago_atrasado?: boolean }): [Tono, string] {
+  if (s.pago_pendiente ?? s.periodos_adeudados > 0) return ['mala', s.pago_atrasado ? 'Pago atrasado' : 'Pago pendiente'];
   if (s.pagos_por_validar > 0) return ['alerta', 'Pago por validar'];
   return ['buena', 'Al día'];
 }
@@ -45,7 +45,10 @@ export function Quedan({ dias }: { dias: number }) {
 export default function Suscripciones() {
   const navegar = useNavigate();
   const { texto, setTexto, valor: q } = useBusqueda();
-  const [seleccion, setSeleccion] = useState<Seleccion>({ vista: ['vigentes'] });
+  // ?vista=pendientes (desde Inicio o Reportes) abre la lista ya filtrada
+  const [url] = useSearchParams();
+  const inicial = VISTAS.some(([v]) => v === url.get('vista')) ? url.get('vista')! : 'vigentes';
+  const [seleccion, setSeleccion] = useState<Seleccion>({ vista: [inicial] });
   const vista = (seleccion.vista?.[0] ?? 'todas') as Vista;
   const [pagina, setPagina] = useState(1);
   useEffect(() => setPagina(1), [q, seleccion]);
@@ -57,9 +60,13 @@ export default function Suscripciones() {
   return (
     <>
       <section className="kpis" aria-label="Resumen">
-        <div className="kpi"><span className="kpi-titulo">Vigentes</span><strong className="kpi-valor">{datos?.conteo.vigentes ?? '—'}</strong>{datos && <span className="suave">{pesos(datos.resumen.ingreso_mensual)} al mes</span>}</div>
+        <div className="kpi"><span className="kpi-titulo">Vigentes</span><strong className="kpi-valor">{datos?.conteo.vigentes ?? '—'}</strong>
+          {datos && <span className="suave">{datos.conteo.vigentes - datos.conteo.pendientes} al día · {pesos(datos.resumen.ingreso_mensual)} al mes</span>}</div>
         <div className="kpi"><span className="kpi-titulo">Por vencer (30 días)</span><strong className="kpi-valor">{datos?.conteo.por_vencer ?? '—'}</strong></div>
-        <div className={`kpi ${datos?.conteo.pendientes ? 'mala' : ''}`}><span className="kpi-titulo">Pago pendiente</span><strong className="kpi-valor">{datos?.conteo.pendientes ?? '—'}</strong></div>
+        <button type="button" className={`kpi ${datos?.conteo.pendientes ? 'mala' : ''}`} onClick={() => setSeleccion({ ...seleccion, vista: ['pendientes'] })}>
+          <span className="kpi-titulo">Pago pendiente</span><strong className="kpi-valor">{datos?.conteo.pendientes ?? '—'}</strong>
+          {datos && !q && <span className="suave">{datos.conteo.pendientes ? `${pesos(datos.resumen.por_cobrar)} por cobrar${datos.resumen.atrasados ? ` · ${datos.resumen.atrasados} ${datos.resumen.atrasados === 1 ? 'atrasado' : 'atrasados'}` : ''}` : 'Todos al día'}</span>}
+        </button>
         <div className="kpi"><span className="kpi-titulo">Cerradas este mes</span><strong className="kpi-valor">{datos?.resumen.cerradas_mes ?? '—'}</strong></div>
       </section>
       <p className="aviso-linea info"><Info size={18} aria-hidden="true" /> El cliente contrata y renueva su plan desde su portal. Aquí se revisa cómo va cada uno.</p>

@@ -15,7 +15,7 @@ interface Tablero {
   periodo: Periodo; hoy: string; desde: string; nombre: string; comparado: string;
   kpis: {
     ingreso_mensual: { valor: number; anterior: number };
-    cobrado: { valor: number; esperado: number; anterior: number };
+    cobrado: { valor: number; esperado: number; cuotas_pagadas: number; anterior: number };
     clientes: { valor: number; anterior: number };
     cancelaciones: { valor: number; activos_inicio: number; anterior: number };
     nota: { valor: number | null; opiniones: number; anterior: number | null };
@@ -86,8 +86,6 @@ function Contenido({ d }: { d: Tablero }) {
   const enPeriodo = mes ? 'en el mes' : 'en el periodo';
   const comparado = mes ? sinAnio(d.comparado) : 'el periodo anterior';
   const k = d.kpis;
-  const pct = k.cobrado.esperado ? Math.round((k.cobrado.valor / k.cobrado.esperado) * 100) : null;
-
   const variacion = (valor: number, anterior: number) => {
     if (valor === anterior) return { texto: `Igual que ${comparado}`, clase: 'igual' };
     const sube = valor > anterior;
@@ -103,10 +101,9 @@ function Contenido({ d }: { d: Tablero }) {
     { titulo: 'Ingreso mensual', valor: pesos(k.ingreso_mensual.valor), ...variacion(k.ingreso_mensual.valor, k.ingreso_mensual.anterior),
       serie: d.meses.map((m) => m.ingreso_mensual),
       ayuda: 'Suma del valor mensual de todos los planes vigentes al último día del mes (o a hoy, si el mes no ha terminado). Sale de Suscripciones.' },
-    { titulo: mes ? 'Cobrado del mes' : 'Cobrado', valor: pesos(k.cobrado.valor),
-      texto: pct === null ? 'Sin cobros que tocaran' : pct >= 100 ? `✓ ${pct}% de lo esperado` : `▼ ${pct}% de lo esperado`,
-      clase: pct === null ? 'igual' : pct >= 100 ? 'sube' : 'baja', serie: d.meses.map((m) => m.cobrado),
-      ayuda: `Lo pagado de los cobros que tocaban ${enPeriodo}: tarjeta, transferencia y efectivo. No cuenta pagos anulados ni rechazados. Sale de Pagos.` },
+    { titulo: mes ? 'Cobrado del mes' : 'Cobrado', valor: pesos(k.cobrado.valor), ...variacion(k.cobrado.valor, k.cobrado.anterior),
+      serie: d.meses.map((m) => m.cobrado),
+      ayuda: `Dinero recibido ${enPeriodo} (tarjeta, transferencia y efectivo), incluidos pagos atrasados de meses anteriores. Es el mismo número de Inicio y Pagos. No cuenta pagos anulados ni rechazados.` },
     { titulo: 'Clientes con plan', valor: String(k.clientes.valor),
       texto: nuevos === 0 ? `Igual que ${comparado}` : nuevos > 0 ? `▲ ${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : `▼ ${-nuevos} menos`,
       clase: nuevos === 0 ? 'igual' : nuevos > 0 ? 'sube' : 'baja', serie: d.meses.map((m) => m.clientes),
@@ -136,7 +133,7 @@ function Contenido({ d }: { d: Tablero }) {
       <div className="reporte-fila1">
         <Ingresos meses={d.meses} />
         <div className="reporte-columna">
-          <MetaCobro valor={k.cobrado.valor} esperado={k.cobrado.esperado} mes={mes} />
+          <MetaCobro valor={k.cobrado.cuotas_pagadas} esperado={k.cobrado.esperado} mes={mes} />
           <ComoPagan medios={d.medios} enPeriodo={enPeriodo} />
         </div>
       </div>
@@ -236,14 +233,14 @@ function MetaCobro({ valor, esperado, mes }: { valor: number; esperado: number; 
   const falta = Math.max(esperado - valor, 0);
   return (
     <section className="tarjeta reporte-tarjeta">
-      <Titulo texto={mes ? 'Meta de cobro del mes' : 'Meta de cobro del periodo'}
-        ayuda={`Lo cobrado ${mes ? 'en el mes' : 'en el periodo'} dividido por lo esperado. La meta es cobrar el 100%.`} />
+      <Titulo texto={mes ? 'Cuotas del mes pagadas' : 'Cuotas del periodo pagadas'}
+        ayuda={`De las cuotas que tocaba cobrar ${mes ? 'este mes' : 'en el periodo'}, cuánto ya está pagado. La meta es el 100%. Lo cobrado puede ser mayor porque también incluye pagos atrasados de meses anteriores.`} />
       <div className="reporte-meta-cifra"><strong>{pct === null ? '—' : `${pct}%`}</strong><span className="suave">{pesos(valor)} de {pesos(esperado)}</span></div>
       <div className="reporte-meta" role="img" aria-label={pct === null ? 'Sin cobros esperados' : `${pct} por ciento de la meta`}>
         <span style={{ width: `${Math.min(pct ?? 0, 100)}%` }} />
         <i />
       </div>
-      <div className="reporte-meta-pie suave"><span>{pct === null ? 'Sin cobros que tocaran' : falta ? `Falta ${pesos(falta)}` : 'Meta cumplida'}</span><span>Meta 100%</span></div>
+      <div className="reporte-meta-pie suave"><span>{pct === null ? 'Sin cuotas que tocaran' : falta ? `Falta ${pesos(falta)} por pagar` : 'Meta cumplida'}</span><span>Meta 100%</span></div>
     </section>
   );
 }
@@ -335,8 +332,8 @@ function Riesgo({ riesgo }: { riesgo: Tablero['riesgo'] }) {
   const total = pago + vence;
   return (
     <section className="tarjeta reporte-tarjeta">
-      <Titulo texto="Ingreso en riesgo" ayuda="Valor mensual de los planes con pago rechazado o pendiente, más los que vencen en los próximos 30 días sin renovar." />
-      <p className="reporte-riesgo-total">{pesos(total)} <span className="suave">al mes</span></p>
+      <Titulo texto="Ingreso en riesgo" ayuda="Lo que deben los clientes con pago pendiente (todos los meses sin pagar, igual que en Inicio y Suscripciones), más el valor mensual de los planes que vencen en los próximos 30 días sin renovar." />
+      <p className="reporte-riesgo-total">{pesos(total)}</p>
       {total > 0 ? (
         <>
           <div className="reporte-apilada" role="img" aria-label={`Pagos pendientes ${pesos(pago)}, planes por vencer ${pesos(vence)}`}>
@@ -344,13 +341,13 @@ function Riesgo({ riesgo }: { riesgo: Tablero['riesgo'] }) {
             {vence > 0 && <span style={{ flex: vence, background: AMARILLO }} />}
           </div>
           <div className="reporte-apilada-ley suave">
-            {pago > 0 && <span><i style={{ background: ROJO }} />Pago pendiente {pesos(pago)}</span>}
-            {vence > 0 && <span><i style={{ background: AMARILLO }} />Por vencer {pesos(vence)}</span>}
+            {pago > 0 && <span><i style={{ background: ROJO }} />Por cobrar {pesos(pago)}</span>}
+            {vence > 0 && <span><i style={{ background: AMARILLO }} />Planes por vencer {pesos(vence)} al mes</span>}
           </div>
           {riesgo.slice(0, 5).map((r, i) => (
             <div key={`${r.cliente}-${i}`} className="reporte-riesgo-fila"><span><strong>{r.cliente}</strong> · {r.motivo.toLowerCase()}</span><span>{pesos(r.monto)}</span></div>
           ))}
-          {riesgo.length > 5 && <Link to="/admin/suscripciones" className="enlace reporte-chico">Ver los {riesgo.length} ›</Link>}
+          {riesgo.length > 5 && <Link to="/admin/suscripciones?vista=pendientes" className="enlace reporte-chico">Ver los {riesgo.length} ›</Link>}
         </>
       ) : <p className="suave reporte-vacio">Ningún pago pendiente ni plan por vencer en los próximos 30 días.</p>}
     </section>

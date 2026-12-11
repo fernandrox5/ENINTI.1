@@ -5,7 +5,7 @@ import { Router } from 'express';
 import { pool } from '../../config/db.js';
 import { supabase } from '../../config/supabase.js';
 import { ErrorHttp } from '../../utils/validar.js';
-import { cobrarConTarjeta, crearEnlacePago, periodosSinPagar, revisarPendientes } from '../../services/cobros.js';
+import { cobrarConTarjeta, crearEnlacePago, pagosPendientes, periodosSinPagar, revisarPendientes } from '../../services/cobros.js';
 import { notificar } from '../../services/notificar.js';
 
 const router = Router();
@@ -54,10 +54,12 @@ router.get('/resumen', async (req, res) => {
     `SELECT (SELECT count(*) FROM cobros WHERE estado = 'rechazado' AND created_at >= fn_hoy() - 30
               AND NOT EXISTS (SELECT 1 FROM pagos x WHERE x.suscripcion_id = cobros.suscripcion_id AND x.periodo = cobros.periodo AND x.estado = 'pagado'))::int AS fallidos,
             (SELECT count(*) FROM cobros WHERE estado = 'pendiente')::int AS pendientes,
-            (SELECT count(*) FROM tarjetas WHERE estado = 'activa')::int AS tarjetas,
-            (SELECT count(*) FROM v_morosos)::int AS morosos,
-            (SELECT coalesce(sum(monto_adeudado), 0) FROM v_suscripciones_estado WHERE estado = 'vigente')::int AS deuda`);
-  res.json({ mes, ...r, ...k, medios, automaticos: process.env.COBROS_AUTOMATICOS === 'true' });
+            (SELECT count(*) FROM tarjetas WHERE estado = 'activa')::int AS tarjetas`);
+  // Pagos pendientes y lo que se debe: la misma regla que Inicio, Suscripciones y Reportes
+  const pendientes = await pagosPendientes();
+  const morosos = pendientes.length;
+  const deuda = pendientes.reduce((a, x) => a + x.deuda, 0);
+  res.json({ mes, ...r, ...k, morosos, deuda, medios, automaticos: process.env.COBROS_AUTOMATICOS === 'true' });
 });
 
 // Pagos: ?mes=AAAA-MM (pagados en ese mes) o historial completo con ?estado= ?medio= ?q= ?pagina=

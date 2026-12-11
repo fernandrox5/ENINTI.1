@@ -69,13 +69,30 @@ describe('Antes del proceso de cobros (Regla 2)', () => {
     expect(await sql('ingreso_mensual')).toBe(120000);
     expect(inicio.ingreso_mensual).toBe(120000);
   });
-  it('CP-DAT-12 · Pagos pendientes = 1 dentro del plazo + 1 por cerrarse', async () => {
+  it('CP-DAT-12 · Pagos pendientes = 1 dentro del plazo + 1 atrasado (por cerrarse), en un solo número', async () => {
     expect(await sql('pendientes_en_plazo')).toBe(1);
     expect(await sql('pendientes_por_cerrar')).toBe(1);
-    expect(inicio.pagos_pendientes).toHaveLength(1);
-    expect(inicio.pagos_pendientes[0].monto).toBe(20000);
+    // Inicio cuenta a los dos: el atrasado también debe (antes quedaba fuera y el número no cuadraba con Suscripciones)
+    expect(inicio.pagos_pendientes).toHaveLength(2);
+    const enPlazo = inicio.pagos_pendientes.filter((p) => !p.atrasado);
+    expect(enPlazo).toHaveLength(1);
+    expect(enPlazo[0].monto).toBe(20000);
+    expect(inicio.atrasados).toBe(1);
     // La que ya pasó el plazo también debe verse (para cerrarla o cobrarla), separada de las que están en plazo
     expect(inicio.por_cerrar ?? []).toHaveLength(1);
+  });
+  it('CP-DAT-12b · Pago pendiente es el mismo número y el mismo monto en Inicio, Suscripciones, Pagos y Reportes', async () => {
+    const subs = (await get('/api/admin/suscripciones')).body;
+    const pagos = (await get('/api/admin/pagos/resumen')).body;
+    const tablero = (await get('/api/admin/reportes/tablero')).body;
+    const n = inicio.pagos_pendientes.length;
+    const riesgo = tablero.riesgo.filter((r) => r.tipo === 'pago');
+    expect([subs.conteo.pendientes, pagos.morosos, riesgo.length]).toEqual([n, n, n]);
+    expect([subs.resumen.por_cobrar, pagos.deuda, riesgo.reduce((a, r) => a + r.monto, 0)]).toEqual([inicio.por_cobrar, inicio.por_cobrar, inicio.por_cobrar]);
+    // La vista filtrada de Suscripciones muestra exactamente esas suscripciones
+    const lista = (await get('/api/admin/suscripciones?vista=pendientes')).body;
+    expect(lista.suscripciones.map((x) => String(x.id)).sort()).toEqual(inicio.pagos_pendientes.map((x) => String(x.suscripcion_id)).sort());
+    expect(lista.suscripciones.every((x) => x.pago_pendiente)).toBe(true);
   });
   it('CP-DAT-13 · Cobrado este mes = $100.000 en Inicio y en Pagos (por fecha de pago)', async () => {
     expect(await sql('cobrado_mes')).toBe(100000);

@@ -94,23 +94,30 @@ describe('Reportes · Tablero ejecutivo y Excel', () => {
     tab = r.body;
   });
 
-  it('CP-REP-08 · El tablero usa los mismos números mes a mes que el reporte detallado', () => {
+  // Cobrado = dinero recibido en el mes: el mismo número que muestra Pagos para ese mes (y el Inicio para el mes en curso)
+  const cobradoPagos = async (m) => (await t.como(ADMIN).get(`/api/admin/pagos/resumen?mes=${m}`)).body.cobrado;
+  it('CP-REP-08 · El tablero usa los mismos números mes a mes que el reporte detallado y que Pagos', async () => {
     expect(tab.meses).toHaveLength(12);
     expect(tab.meses.at(-1).mes).toBe('2026-11');
     for (const m of rep.meses) {
       const x = tab.meses.find((y) => y.mes === m.mes);
-      expect([m.mes, x.esperado, x.cobrado, x.bajas]).toEqual([m.mes, m.esperado, m.cubierto, m.bajas]);
+      expect([m.mes, x.esperado, x.cuotas_pagadas, x.bajas]).toEqual([m.mes, m.esperado, m.cubierto, m.bajas]);
+      expect([m.mes, x.cobrado]).toEqual([m.mes, await cobradoPagos(m.mes)]);
     }
     expect(tab.nombre).toBe('noviembre 2026');
     expect(tab.comparado).toBe('octubre 2026');
-    expect(tab.kpis.cobrado).toMatchObject({ valor: mes('2026-11').cubierto, esperado: mes('2026-11').esperado, anterior: mes('2026-10').cubierto });
+    expect(tab.kpis.cobrado).toMatchObject({ valor: await cobradoPagos('2026-11'), esperado: mes('2026-11').esperado,
+      cuotas_pagadas: mes('2026-11').cubierto, anterior: await cobradoPagos('2026-10') });
     expect(tab.kpis.cancelaciones.valor).toBe(mes('2026-11').bajas);
   });
 
   it('CP-REP-09 · Trimestre y 12 meses suman sus meses; un periodo desconocido vuelve al mes', async () => {
     const tri = (await t.como(ADMIN).get('/api/admin/reportes/tablero?periodo=trimestre')).body;
     const suma = (k) => ['2026-09', '2026-10', '2026-11'].reduce((a, m) => a + mes(m)[k], 0);
-    expect(tri.kpis.cobrado.valor).toBe(suma('cubierto'));
+    let recibido = 0;
+    for (const m of ['2026-09', '2026-10', '2026-11']) recibido += await cobradoPagos(m);
+    expect(tri.kpis.cobrado.valor).toBe(recibido);
+    expect(tri.kpis.cobrado.cuotas_pagadas).toBe(suma('cubierto'));
     expect(tri.kpis.cobrado.esperado).toBe(suma('esperado'));
     expect(tri.comparado).toBe('junio 2026 a agosto 2026');
     expect((await t.como(ADMIN).get('/api/admin/reportes/tablero?periodo=x')).body.periodo).toBe('mes');

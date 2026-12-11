@@ -2,7 +2,7 @@
 // hoy, pagos pendientes (corre el plazo de 7 días) y solicitudes nuevas.
 import { Router } from 'express';
 import { pool } from '../../config/db.js';
-import { cobrosDelDia } from '../../services/cobros.js';
+import { pagosPendientes } from '../../services/cobros.js';
 import { aRecuperar, porVencer, ultimasGestiones } from './seguimiento.js';
 
 const router = Router();
@@ -32,22 +32,25 @@ router.get('/', async (req, res) => {
       `SELECT s.id, s.tipo, s.created_at, c.nombre AS cliente, coalesce(i.nombre, i.codigo) AS instalacion
        FROM solicitudes s JOIN clientes c ON c.id = s.cliente_id LEFT JOIN instalaciones i ON i.id = s.instalacion_id
        WHERE s.estado = 'nueva' ORDER BY (s.tipo = 'emergencia') DESC, s.created_at LIMIT 5`),
-    cobrosDelDia(),
+    pagosPendientes(),
   ]);
-  // Pago pendiente: el mes en curso sin pagar (con tarjeta, el día del cobro aún no cuenta)
-  // Vencido el plazo sin pagar: se informan aparte; el proceso diario de cobros las cierra por falta de pago
-  const por_cerrar = pendientes.filter((r) => r.accion === 'cerrar')
-    .map((r) => ({ suscripcion_id: r.id, cliente_id: r.cliente_id, cliente: r.cliente, telefono: r.telefono, instalacion: r.instalacion, monto: r.monto_pactado, dias: r.dias_pendiente }));
-  const pagos = pendientes.filter((r) => !(r.tarjeta_id && r.dias_pendiente === 0) && r.accion !== 'cerrar')
-    .sort((a, b) => a.quedan_dias - b.quedan_dias)
-    .map((r) => ({ suscripcion_id: r.id, cliente_id: r.cliente_id, cliente: r.cliente, telefono: r.telefono, instalacion: r.instalacion, monto: r.monto_pactado, quedan_dias: r.quedan_dias }));
+  // Pago pendiente (regla única en services/cobros.js): dentro del plazo o atrasado, con todo lo que debe
+  const pagos = pendientes
+    .sort((a, b) => Number(b.atrasado) - Number(a.atrasado) || a.quedan_dias - b.quedan_dias)
+    .map((r) => ({ suscripcion_id: r.id, cliente_id: r.cliente_id, cliente: r.cliente, telefono: r.telefono, instalacion: r.instalacion,
+      monto: r.deuda, meses: r.meses, atrasado: r.atrasado, quedan_dias: r.quedan_dias }));
+  const por_cobrar = pagos.reduce((a, r) => a + r.monto, 0);
+  const atrasados = pagos.filter((r) => r.atrasado).length;
+  // Pasado el plazo sin pagar: el proceso diario de cobros las cierra por falta de pago
+  const por_cerrar = pagos.filter((r) => r.atrasado);
   const { rows: [p] } = await pool.query('SELECT nombre FROM perfiles WHERE id = $1', [req.usuario.id]);
 
   // Para llamar hoy: a quién conviene escribir y por qué
   const [vencer, recuperar] = await Promise.all([porVencer(), aRecuperar()]);
   const llamar = [
     ...pagos.map((r) => ({ clave: `pago-${r.suscripcion_id}`, motivo: 'pago', cliente_id: r.cliente_id, cliente: r.cliente, telefono: r.telefono, instalacion: r.instalacion,
-      suscripcion_id: r.suscripcion_id, dias: r.quedan_dias, detalle: r.quedan_dias === 0 ? 'Pago pendiente · último día' : `Pago pendiente · quedan ${r.quedan_dias} ${r.quedan_dias === 1 ? 'día' : 'días'}` })),
+      suscripcion_id: r.suscripcion_id, dias: r.quedan_dias, atrasado: r.atrasado, monto: r.monto, meses: r.meses,
+      detalle: r.atrasado ? `Pago atrasado · debe ${r.meses} ${r.meses === 1 ? 'mes' : 'meses'}` : r.quedan_dias === 0 ? 'Pago pendiente · último día' : `Pago pendiente · quedan ${r.quedan_dias} ${r.quedan_dias === 1 ? 'día' : 'días'}` })),
     ...vencer.filter((v) => !v.renovada && v.dias_restantes <= 15).map((v) => ({ clave: `vence-${v.suscripcion_id}`, motivo: 'vence', cliente_id: v.cliente_id, cliente: v.cliente, telefono: v.telefono,
       instalacion: v.instalacion, suscripcion_id: v.suscripcion_id, dias: v.dias_restantes, detalle: v.dias_restantes <= 0 ? 'Su suscripción vence hoy' : `Su suscripción vence en ${v.dias_restantes} ${v.dias_restantes === 1 ? 'día' : 'días'}` })),
     ...recuperar.filter((r) => r.situacion !== 'nunca suscrita' && r.dias_sin_cobertura !== null && r.dias_sin_cobertura <= 7).map((r) => ({ clave: `cerrada-${r.instalacion_id}`, motivo: 'cerrada',
@@ -84,7 +87,7 @@ router.get('/', async (req, res) => {
        FROM mantenciones WHERE calificacion_cliente IS NOT NULL`),
   ]);
   res.json({
-    nombre: p?.nombre ?? '', ...indicadores.rows[0], pagos_pendientes: pagos, por_cerrar, para_llamar, hoy: hoy.rows, solicitudes: solicitudes.rows,
+    nombre: p?.nombre ?? '', ...indicadores.rows[0], pagos_pendientes: pagos, por_cobrar, atrasados, por_cerrar, para_llamar, hoy: hoy.rows, solicitudes: solicitudes.rows,
     emergencias_lista: emergencias.rows, atrasadas_lista: atrasadas.rows, sin_tecnico_lista: sinTecnico.rows, proximas: proximas.rows,
     empresa: { ...empresa.rows[0], notas: notas.rows[0] },
   });

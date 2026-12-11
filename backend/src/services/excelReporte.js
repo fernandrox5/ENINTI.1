@@ -66,7 +66,6 @@ export async function excelReporte(periodo) {
 
   // Indicadores (2 columnas cada uno, filas 4 a 7)
   const k = d.kpis;
-  const pct = k.cobrado.esperado ? Math.round((k.cobrado.valor / k.cobrado.esperado) * 100) : null;
   const tasa = k.cancelaciones.activos_inicio ? (k.cancelaciones.valor / k.cancelaciones.activos_inicio) * 100 : null;
   const nuevos = k.clientes.valor - k.clientes.anterior;
   const mes = periodo === 'mes';
@@ -81,7 +80,7 @@ export async function excelReporte(periodo) {
   const opiniones = `${k.nota.opiniones} ${k.nota.opiniones === 1 ? 'opinión' : 'opiniones'}`;
   const kpis = [
     { t: 'Ingreso mensual', v: k.ingreso_mensual.valor, f: PESOS, ...variacionPesos(k.ingreso_mensual.valor, k.ingreso_mensual.anterior) },
-    { t: mes ? 'Cobrado del mes' : 'Cobrado', v: k.cobrado.valor, f: PESOS, d: pct === null ? 'Sin cobros que tocaran' : `${pct}% de lo esperado`, malo: pct !== null && pct < 100, gris: pct === null },
+    { t: mes ? 'Cobrado del mes' : 'Cobrado', v: k.cobrado.valor, f: PESOS, ...variacionPesos(k.cobrado.valor, k.cobrado.anterior) },
     { t: 'Clientes con plan', v: k.clientes.valor, d: nuevos === 0 ? `Igual que ${vs}` : nuevos > 0 ? `▲ ${nuevos} ${nuevos === 1 ? 'nuevo' : 'nuevos'}` : `▼ ${-nuevos} menos`, malo: nuevos < 0, gris: nuevos === 0 },
     { t: 'Cancelaciones', v: k.cancelaciones.valor, d: k.cancelaciones.valor === 0 ? `Ninguna ${enPeriodo}` : tasa === null ? 'Sin planes al inicio' : `${tasa.toFixed(1).replace('.', ',')}% de los planes`, gris: true },
     { t: 'Nota de visitas', v: k.nota.valor ?? '—', f: '0.0', gris: difNota === null || Math.abs(difNota) < 0.05, malo: difNota !== null && difNota < 0,

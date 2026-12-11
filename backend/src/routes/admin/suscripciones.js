@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { pool } from '../../config/db.js';
 import { ErrorHttp } from '../../utils/validar.js';
 import { notificar } from '../../services/notificar.js';
+import { pagosPendientes } from '../../services/cobros.js';
 
 const router = Router();
 const POR_PAGINA = 20;
@@ -15,17 +16,21 @@ const vacio = (v) => (v === '' || v === undefined ? null : v);
 const fechaValida = (f) => /^\d{4}-\d{2}-\d{2}$/.test(f) && !Number.isNaN(Date.parse(f));
 
 // Listado (072): ?vista=todas|vigentes|pendientes|terminadas · ?q= · ?cliente= · ?pagina=
-//   vigentes: todas las vigentes · pendientes: vigentes con el pago del mes pendiente · terminadas: vencidas o cerradas
-const VISTAS = {
+//   vigentes: todas las vigentes · pendientes: con pago pendiente (regla única de services/cobros.js) · terminadas: vencidas o cerradas
+const VISTAS_BASE = {
   todas: 'TRUE',
   vigentes: "v.estado = 'vigente'",
   por_vencer: "v.estado = 'vigente' AND v.dias_restantes <= 30",
-  pendientes: "v.estado = 'vigente' AND v.periodos_adeudados > 0",
   terminadas: "v.estado IN ('vencida', 'cerrada')",
 };
+// Ids que vienen de la base (enteros): se pueden escribir en la consulta sin riesgo
+const enLista = (ids) => (ids.length ? `v.suscripcion_id IN (${ids.map((x) => Number(x)).filter(Number.isInteger).join(',')})` : 'FALSE');
 router.get('/', async (req, res) => {
+  const pendientes = await pagosPendientes();
+  const conPago = enLista(pendientes.map((r) => r.id));
+  const VISTAS = { ...VISTAS_BASE, pendientes: conPago };
   const q = String(req.query.q || '').trim();
-  const vista = VISTAS[req.query.vista] ? req.query.vista : ['vencida', 'cerrada'].includes(req.query.estado) ? 'terminadas' : 'vigentes';
+  const vista = Object.hasOwn(VISTAS_BASE, req.query.vista ?? '') || req.query.vista === 'pendientes' ? req.query.vista : ['vencida', 'cerrada'].includes(req.query.estado) ? 'terminadas' : 'vigentes';
   const pagina = Math.max(1, Number(req.query.pagina) || 1);
   const params = [];
   let busqueda = 'TRUE';
@@ -41,6 +46,7 @@ router.get('/', async (req, res) => {
     `SELECT v.suscripcion_id AS id, v.codigo, v.estado, v.tipo_nombre, v.fecha_inicio, v.fecha_termino, v.fecha_cierre, v.motivo_cierre,
             v.dias_restantes, v.pagado_hasta, v.periodos_adeudados, v.pagos_por_validar, v.monto_pactado, v.frecuencia_pago,
             v.cliente_id, v.cliente_nombre, v.instalacion_id, v.instalacion_codigo, v.instalacion_nombre, v.direccion, v.periodos_pagados,
+            (${conPago}) AS pago_pendiente,
             (SELECT (t.duracion_meses / fn_meses_periodo(v.frecuencia_pago))::int FROM tipos_suscripcion t WHERE t.id = v.tipo_suscripcion_id) AS periodos_totales,
             EXISTS (SELECT 1 FROM suscripciones n WHERE n.suscripcion_anterior_id = v.suscripcion_id) AS tiene_siguiente
      FROM v_suscripciones_estado v
@@ -52,6 +58,8 @@ router.get('/', async (req, res) => {
     `SELECT coalesce(sum(monto_pactado / fn_meses_periodo(frecuencia_pago)) FILTER (WHERE estado = 'vigente'), 0)::int AS ingreso_mensual,
             count(*) FILTER (WHERE estado = 'cerrada' AND fecha_cierre >= date_trunc('month', fn_hoy()))::int AS cerradas_mes
      FROM suscripciones`);
+  resumen.por_cobrar = pendientes.reduce((a, r) => a + r.deuda, 0);
+  resumen.atrasados = pendientes.filter((r) => r.atrasado).length;
   res.json({ suscripciones: rows, total: conteo[vista], pagina, por_pagina: POR_PAGINA, conteo, resumen });
 });
 
@@ -85,7 +93,9 @@ router.get('/:id', async (req, res) => {
       `SELECT id, periodo, monto, estado, medio_pago, fecha_pago
        FROM pagos WHERE suscripcion_id = $1 ORDER BY periodo DESC, id DESC`, [id]),
   ]);
-  res.json({ ...s, anterior: anterior.rows[0] ?? null, siguiente: siguiente.rows[0] ?? null, mantenciones: mantenciones.rows, pagos: pagos.rows });
+  const pendiente = (await pagosPendientes()).find((r) => String(r.id) === String(s.id));
+  res.json({ ...s, pago_pendiente: Boolean(pendiente), pago_atrasado: Boolean(pendiente?.atrasado), deuda: pendiente?.deuda ?? 0,
+    anterior: anterior.rows[0] ?? null, siguiente: siguiente.rows[0] ?? null, mantenciones: mantenciones.rows, pagos: pagos.rows });
 });
 
 // Cerrar (076): con motivo y fecha; las mantenciones programadas después del cierre se cancelan solas

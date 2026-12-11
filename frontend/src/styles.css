@@ -1136,6 +1136,8 @@ a:hover { color: var(--dorado); }
 .kpis-fila > div:last-child { border-right: 0; }
 .kpis-fila strong { font-size: 30px; font-weight: 600; line-height: 1.1; }
 .kpis-fila .enlace { font-size: 13px; }
+.kpis-fila .kpi-detalle { font-size: 13px; color: var(--gris); margin-top: -4px; }
+.kpis-fila strong.kpi-malo { color: var(--rojo); }
 .tabla td small { display: block; color: var(--gris); font-size: 12px; margin-top: 2px; }
 .inicio-lateral { display: flex; flex-direction: column; gap: 22px; padding-left: 0; }
 @media (min-width: 1200px) { .inicio-lateral { border-left: 1px solid var(--linea); padding-left: 20px; margin: -24px 0 -40px; padding-top: 24px; min-height: calc(100vh - 88px); } }

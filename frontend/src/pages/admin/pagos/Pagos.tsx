@@ -72,7 +72,7 @@ export default function Pagos() {
           <div className="kpi"><span className="kpi-titulo">Cobrado este mes</span><strong className="kpi-valor">{pesos(r.cobrado)}</strong>
             <span className="suave">{r.pagos} {r.pagos === 1 ? 'pago' : 'pagos'}</span></div>
           <button type="button" className="kpi" onClick={() => cambiar('cobros')}><span className="kpi-titulo">Pagos con tarjeta</span><strong className="kpi-valor">{r.en_linea}</strong>
-            <span className="kpi-enlace">{r.pendientes} esperando pago</span></button>
+            <span className="kpi-enlace">{r.pendientes} {r.pendientes === 1 ? 'enlace' : 'enlaces'} sin pagar</span></button>
           <button type="button" className={`kpi ${r.fallidos ? 'mala' : ''}`} onClick={() => cambiar('cobros')}><span className="kpi-titulo">Cobros rechazados</span><strong className="kpi-valor">{r.fallidos}</strong>
             <span className="kpi-enlace">Ver cobros</span></button>
           <button type="button" className={`kpi ${r.por_validar ? 'alerta' : ''}`} onClick={() => cambiar('validar')}><span className="kpi-titulo">Por revisar</span><strong className="kpi-valor">{r.por_validar}</strong>

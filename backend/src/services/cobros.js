@@ -252,6 +252,24 @@ export async function cobrosDelDia() {
   });
 }
 
+// Pago pendiente: UNA sola regla para Inicio, Suscripciones, Pagos y Reportes.
+// Suscripción vigente con un mes que ya tocaba pagar y que no está pagado ni con un comprobante por revisar.
+// Con tarjeta inscrita, el día del cobro todavía no cuenta (se cobra sola ese día).
+// atrasado: pasó el plazo de pago · meses y deuda: todo lo que debe, no solo la primera cuota.
+export async function pagosPendientes() {
+  const lista = (await cobrosDelDia()).filter((r) => !(r.tarjeta_id && r.dias_pendiente === 0));
+  if (!lista.length) return [];
+  const { rows } = await pool.query(
+    `SELECT suscripcion_id AS id, periodos_adeudados::int AS meses, pagos_por_validar::int AS por_validar
+     FROM v_suscripciones_estado WHERE suscripcion_id = ANY($1::bigint[])`, [lista.map((r) => r.id)]);
+  const extra = Object.fromEntries(rows.map((r) => [String(r.id), r]));
+  return lista.map((r) => {
+    const x = extra[String(r.id)];
+    const meses = Math.max(1, (x?.meses ?? 1) - (x?.por_validar ?? 0));
+    return { ...r, meses, deuda: meses * r.monto_pactado, atrasado: r.accion === 'cerrar' };
+  });
+}
+
 // Ejecuta los cobros del día: tarjetas y enlaces nuevos. Devuelve el resultado de cada uno.
 export async function ejecutarCobros({ req = null, perfilId = null, origen = 'automatico' } = {}) {
   const lista = await cobrosDelDia();

@@ -6,7 +6,7 @@
 //   Gestiones:        historial de llamadas, WhatsApp, correos y visitas
 import { Router } from 'express';
 import { pool } from '../../config/db.js';
-import { cobrosDelDia } from '../../services/cobros.js';
+import { pagosPendientes as pendientesDePago } from '../../services/cobros.js';
 
 const router = Router();
 
@@ -20,14 +20,14 @@ export async function ultimasGestiones(ids) {
 }
 
 export async function pagosPendientes() {
-  // Con tarjeta, el día del cobro todavía no está pendiente: se cobra sola
-  const lista = (await cobrosDelDia()).filter((r) => !(r.tarjeta_id && r.dias_pendiente === 0));
+  // Misma regla que Inicio, Suscripciones y Reportes (services/cobros.js)
+  const lista = await pendientesDePago();
   const { rows: ultimos } = await pool.query(
     `SELECT DISTINCT ON (suscripcion_id) suscripcion_id, error, created_at FROM cobros
      WHERE suscripcion_id = ANY($1::bigint[]) AND estado = 'rechazado' ORDER BY suscripcion_id, created_at DESC`, [lista.map((r) => r.id)]);
   const rechazo = Object.fromEntries(ultimos.map((u) => [u.suscripcion_id, u]));
   return lista.map((r) => ({
-    suscripcion_id: r.id, suscripcion: r.codigo, monto: r.monto_pactado, cliente_id: r.cliente_id, cliente: r.cliente, telefono: r.telefono,
+    suscripcion_id: r.id, suscripcion: r.codigo, monto: r.monto_pactado, deuda: r.deuda, meses: r.meses, atrasado: r.atrasado, cliente_id: r.cliente_id, cliente: r.cliente, telefono: r.telefono,
     instalacion_id: r.instalacion_id, instalacion: r.instalacion, periodo: r.periodo, desde: r.inicio, dias: r.dias_pendiente, quedan_dias: r.quedan_dias,
     plazo: r.plazo, tarjeta: r.ultimos4 ? `${r.tarjeta_tipo ?? 'Tarjeta'} ···· ${r.ultimos4}` : null, intentos: r.intentos,
     ultimo_rechazo: rechazo[r.id]?.error ?? null, enlace_pendiente: Boolean(r.pendiente?.url_pago),

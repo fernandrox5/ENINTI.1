@@ -1,10 +1,11 @@
 // Tablero de reportes (pantalla Reportes y su Excel): los mismos números en los dos lugares.
 //   Periodo: el mes en curso, el trimestre (3 meses) o 12 meses, siempre hasta hoy, comparado con el
 //   periodo anterior del mismo largo.
-//   Esperado y cobrado usan la misma regla del proceso de cobros: cada cobro que tocaba (inicio + n meses,
-//   antes del cierre o término y hasta hoy) y si ese mes quedó pagado.
+//   Esperado: las cuotas que tocaba cobrar en el mes (misma regla del proceso de cobros: inicio + n meses,
+//   antes del cierre o término y hasta hoy). Cobrado: el dinero recibido en el mes (fecha de pago), igual que
+//   en Inicio y Pagos. Cuotas pagadas: de las cuotas del mes, cuánto quedó pagado (para la meta).
 import { pool } from '../config/db.js';
-import { PERIODOS, cobrosDelDia } from './cobros.js';
+import { PERIODOS, pagosPendientes } from './cobros.js';
 
 export const MESES_PERIODO = { mes: 1, trimestre: 3, anio: 12 };
 const MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
@@ -37,7 +38,10 @@ export async function datosTablero(periodo = 'mes') {
      )
      SELECT to_char(m.mes, 'YYYY-MM') AS mes,
             (SELECT coalesce(sum(c.monto), 0) FROM cobro c WHERE c.mes = m.mes)::int AS esperado,
-            (SELECT coalesce(sum(c.monto), 0) FROM cobro c WHERE c.mes = m.mes AND c.pagado)::int AS cobrado,
+            (SELECT coalesce(sum(c.monto), 0) FROM cobro c WHERE c.mes = m.mes AND c.pagado)::int AS cuotas_pagadas,
+            (SELECT coalesce(sum(p.monto), 0) FROM pagos p WHERE p.estado = 'pagado'
+               AND p.fecha_pago >= (m.mes::timestamp AT TIME ZONE 'America/Santiago')
+               AND p.fecha_pago < ((m.mes + interval '1 month')::timestamp AT TIME ZONE 'America/Santiago'))::int AS cobrado,
             (SELECT coalesce(sum(v.monto_pactado / fn_meses_periodo(v.frecuencia_pago)), 0) FROM vig v
                WHERE v.fecha_inicio <= m.fin AND coalesce(v.fecha_cierre, v.fecha_termino) > m.fin)::int AS ingreso_mensual,
             (SELECT count(DISTINCT v.cliente_id) FROM vig v WHERE v.fecha_inicio <= m.fin AND coalesce(v.fecha_cierre, v.fecha_termino) > m.fin)::int AS clientes,
@@ -93,11 +97,12 @@ export async function datosTablero(periodo = 'mes') {
        WHERE activo ORDER BY monto_clp / fn_meses_periodo(frecuencia_pago) LIMIT 1`),
   ]);
 
-  // Ingreso en riesgo: pagos pendientes (o con el plazo vencido) y planes que vencen en 30 días sin renovar
-  const pendientes = (await cobrosDelDia()).filter((r) => !(r.tarjeta_id && r.dias_pendiente === 0));
+  // Ingreso en riesgo: pagos pendientes (regla única: en plazo o atrasados, con todo lo que deben)
+  // y planes que vencen en 30 días sin renovar
+  const pendientes = await pagosPendientes();
   const riesgo = [
-    ...pendientes.map((r) => ({ cliente: r.cliente, instalacion: r.instalacion, tipo: 'pago', monto: r.monto_pactado,
-      motivo: r.accion === 'cerrar' ? 'Plazo de pago vencido' : `Pago pendiente · quedan ${r.quedan_dias} ${r.quedan_dias === 1 ? 'día' : 'días'}` })),
+    ...pendientes.map((r) => ({ cliente: r.cliente, instalacion: r.instalacion, tipo: 'pago', monto: r.deuda,
+      motivo: r.atrasado ? `Pago atrasado · debe ${r.meses} ${r.meses === 1 ? 'mes' : 'meses'}` : `Pago pendiente · quedan ${r.quedan_dias} ${r.quedan_dias === 1 ? 'día' : 'días'}` })),
     ...vencen.rows.map((r) => ({ cliente: r.cliente, instalacion: r.instalacion, tipo: 'vence', monto: r.monto,
       motivo: r.dias_restantes <= 0 ? 'Vence hoy' : `Vence en ${r.dias_restantes} ${r.dias_restantes === 1 ? 'día' : 'días'}` })),
   ];
@@ -110,7 +115,7 @@ export async function datosTablero(periodo = 'mes') {
     comparado: n === 1 ? nombreMes(ultimoPrevio.mes) : `${nombreMes(previo[0].mes)} a ${nombreMes(ultimoPrevio.mes)}`,
     kpis: {
       ingreso_mensual: { valor: ultimo.ingreso_mensual, anterior: ultimoPrevio.ingreso_mensual },
-      cobrado: { valor: cobrado, esperado, anterior: suma(previo, 'cobrado') },
+      cobrado: { valor: cobrado, esperado, cuotas_pagadas: suma(rango, 'cuotas_pagadas'), anterior: suma(previo, 'cobrado') },
       clientes: { valor: ultimo.clientes, anterior: ultimoPrevio.clientes },
       cancelaciones: { valor: suma(rango, 'bajas'), activos_inicio: rango[0].activos_inicio, anterior: suma(previo, 'bajas') },
       nota: { valor: nota(rango), opiniones: suma(rango, 'opiniones'), anterior: nota(previo) },
