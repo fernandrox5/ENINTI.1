@@ -127,7 +127,7 @@ export default function Mantenciones() {
                 <td>{fechaCorta(fechaDe(m))}{m.hora_inicio && <small>{hora(m.hora_inicio)}</small>}</td>
                 <td><strong>{m.instalacion || m.instalacion_codigo}</strong><small>{[m.direccion, m.localidad].filter(Boolean).join(' · ')}</small></td>
                 <td>{m.cliente}</td>
-                <td><span className={`punto-tipo ${claseEvento({ ...m, estado: 'programada' })}`} />{TIPOS_MANTENCION[m.tipo]}</td>
+                <td className="celda-tipo"><span className={`punto-tipo ${claseEvento({ ...m, estado: 'programada' })}`} />{TIPOS_MANTENCION[m.tipo]}</td>
                 <td>{m.tecnico ?? <span className="texto-malo">Sin técnico</span>}</td>
                 <td>{m.suscripcion ? `${m.plan}${m.numero_en_plan ? ` (${m.numero_en_plan}ª)` : ''}` : 'Sin suscripción'}</td>
                 <td>{m.estado === 'programada' && fechaDe(m) < hoyISO()

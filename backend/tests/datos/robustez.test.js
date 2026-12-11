@@ -149,3 +149,12 @@ describe('CP-ROB · Límites de los datos', () => {
     expect(l.status).toBe(400);
   });
 });
+
+describe('CP-ROB · Encabezados de seguridad', () => {
+  it('CP-ROB-14 · La API no revela su tecnología y pide al navegador no adivinar tipos ni enmarcarla', async () => {
+    const r = await request(t.app).get('/api/health');
+    expect(r.headers['x-powered-by']).toBeUndefined();
+    expect(r.headers['x-content-type-options']).toBe('nosniff');
+    expect(r.headers['x-frame-options']).toBe('DENY');
+  });
+});

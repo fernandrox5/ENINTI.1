@@ -1750,3 +1750,6 @@ a:hover { color: var(--dorado); }
 .vida-texto small { margin: 0 !important; }
 .kpis button.kpi { font: inherit; text-align: left; cursor: pointer; }
 .kpis button.kpi:hover { background: var(--fondo); }
+
+/* Tipo de mantención en la lista: el punto de color no se separa del texto */
+.celda-tipo { white-space: nowrap; }

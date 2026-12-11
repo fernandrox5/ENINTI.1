@@ -14,6 +14,13 @@ import { pool } from './config/db.js';
 
 const app = express();
 
+// No revelar la tecnología del servidor y endurecer las respuestas: la API solo entrega JSON y archivos
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' });
+  next();
+});
+
 // En producción el frontend vive en otro dominio: CORS_ORIGINS lista los permitidos (separados por coma)
 const origenes = (process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean);
 if (origenes.length) app.use(cors({ origin: origenes }));
